@@ -214,3 +214,10 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - Todas las medidas que tenga la clienta (peso, % graso, masa magra, muscular, visceral, cuello, hombro, pecho, cintura, abdomen, glúteo, isquios, cuádriceps, pantorrilla, bíceps, bíceps forzado, antebrazo, muñeca, IMC), cada una con su primera y última medición.
 - Fotos antes/ahora: por pose elige la más nítida entre las primeras y las últimas sesiones (mejorarFoto: solo luz y nitidez).
 - 🤖 Diagnóstico general (avanceDiagnostico): la IA lee todas las medidas y su ritmo con datos anónimos → titular, diagnóstico, logros, a mejorar, alimentación, entrenamiento, hábitos y próxima meta. Se guarda en el equipo (localStorage) hasta que haya datos nuevos; botón 🔄 para rehacerlo.
+
+## 2026-12-24 · Boletín informativo con asesor IA (pedido de Rodrigo)
+- 🧠 Asesor IA (primera pestaña): preguntas libres o rápidas; usa TODO lo de la clienta elegida, actualizado y anónimo (asesorDatos: evaluaciones y todas las medidas, dieta actual con macros por día y g/kg, rutina, entrenos, análisis, ciclo/productos, informe final). Responde porqué, para qué, si falta/sobra, cómo aplicarlo, bien/mal y evidencia. Claude si hay clave, si no Gemini.
+- ❓ ¿Por qué? en cada deporte, tipo de dieta y vitamina (se guarda en el equipo).
+- ✅ Revisar dieta: semáforo de proteína/carbos/grasa contra el rango del deporte o etapa (elige solo según la clienta) + IA que explica y propone órdenes para «Dictar cambios».
+- 📖 Estudio: dato del día con pregunta.
+- Selector de clienta dentro del Boletín.

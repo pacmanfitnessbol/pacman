@@ -11,6 +11,8 @@ const { _electron: electron } = require('playwright');
     P.ir('d-bod'); });
   await w.waitForTimeout(1200);
   await w.evaluate(() => document.querySelector('#ed-bol').click()); await w.waitForTimeout(500);
+  const t0 = await w.evaluate(() => document.querySelector('#bol-box').innerText); if (!/Proteína/.test(t0) || !/Rango/.test(t0)) errs.push('revisar dieta no muestra el semáforo');
+  await w.evaluate(() => document.querySelector('[data-bol="dep"]').click()); await w.waitForTimeout(300);
   const t1 = await w.evaluate(() => document.querySelector('#bol-box').innerText);
   const md = await w.$('#modal-box'); if (md) await md.screenshot({ path: '/home/claude/canva/boletin-dep.png' }).catch(() => {});
   // buscador y tabla de todos los deportes
@@ -42,6 +44,7 @@ const { _electron: electron } = require('playwright');
   await w.evaluate(() => { document.querySelectorAll('[data-cerrar]').forEach(b => b.click()); __p.ir('evaluacion'); }); await w.waitForTimeout(800);
   await w.evaluate(() => { erCambiarCliente('bocli'); }); await w.waitForTimeout(600);
   await w.evaluate(() => document.querySelector('#er-bol').click()); await w.waitForTimeout(500);
+  await w.evaluate(() => document.querySelector('[data-bol="dep"]').click()); await w.waitForTimeout(300);
   const te = await w.evaluate(() => document.querySelector('#modal')?.innerText || document.body.innerText);
   if (!/Boletín informativo/.test(te) || !/Para Clienta/.test(te)) errs.push('el boletín no abre desde Evaluación con los datos de la clienta');
   console.log('ERRS', errs); await app.close();
