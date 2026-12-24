@@ -231,3 +231,7 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 
 ## 2026-12-24 · Figuras de ejercicios: ya no confunde «sentada» con «sentadilla»
 - puntajeFig: el movimiento principal (1.ª palabra del ejercicio) debe estar en la figura; las palabras de equipo (sentada, mancuerna…) no cuentan como ejercicio; si la figura y el ejercicio nombran partes del cuerpo distintas (bíceps ≠ femoral) se descarta. Sinónimos de errores de tipeo: bicps, biseps, triseps…
+
+## 2026-12-24 · 📝 Ortografía (pedido de Rodrigo)
+- Al enviar rutinas (libro, una foto, Word/PDF) se corrigen solas las palabras del gimnasio mal escritas o sin tilde (ortoTxt/ORTO: bíceps, tríceps, cuádriceps, máquina, hip thrust, extensiones, día…), sin tocar lo guardado.
+- Botón «📝 Ortografía» en el editor de rutinas y de dietas: revisa todo el texto con la IA (o con el diccionario si no hay IA) y muestra cada cambio para aprobarlo antes de aplicarlo.

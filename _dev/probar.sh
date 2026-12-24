@@ -7,7 +7,7 @@ if [ ! -d $P/node_modules/electron ]; then mkdir -p $P && cp "$R"/_dev/pd/* $P/ 
 command -v xvfb-run >/dev/null || (apt-get update -qq && apt-get install -y -qq xvfb >/dev/null)
 cp "$R"/_dev/pd/main.js "$R"/_dev/pd/preload.js $P/ && cp "$R"/_dev/tests/*.js $P/
 cd $P && rm -rf app && cp -r /tmp/pacman-web app && echo '{"v":1}' > app/version.json
-OK=1; for t in test-salud test-todo test-pro test-pro2 test-ip test-sal test-uf test-nav test-iac test-envtal test-evfoto test-dcalc test-perillas test-ajuste test-plan test-conexion test-detalles test-boletin test-final test-avance test-asesor test-servicios; do
+OK=1; for t in test-salud test-todo test-pro test-pro2 test-ip test-sal test-uf test-nav test-iac test-envtal test-evfoto test-dcalc test-perillas test-ajuste test-plan test-conexion test-detalles test-boletin test-final test-avance test-asesor test-servicios test-orto; do
   o=$(timeout 250 xvfb-run -a node $t.js 2>&1 | grep -E "ERRS|FALLO|paginas|general" | tr '\n' ' ')
   echo "$t: $o"; echo "$o" | grep -qE "FALLO|ERRS \[[^]]" && OK=0
 done
