@@ -3764,9 +3764,39 @@ function menuInforme(cid) {
   const ir2 = modo => () => { cerrar(); enviarInforme(cid, modo).catch(e => toast('No se pudo: ' + (e.message || e), 7000)); };
   m.querySelector('#ip-pdf').onclick = ir2('pdf'); m.querySelector('#ip-ver').onclick = ir2('ver'); m.querySelector('#ip-img').onclick = ir2('img'); m.querySelector('#ip-uno').onclick = () => { cerrar(); verInformeAvance(cli); };
 }
+
+/* =================== 📝 ORTOGRAFÍA: corrección automática al enviar + revisión con IA =================== */
+// palabras del gimnasio y la nutrición que más se escriben mal o sin tilde (se corrige al enviar rutinas)
+const ORTO = [[/\b(bicps|biseps|bisceps|bicpes|bicesp|biceps)\b/gi, 'bíceps'], [/\b(triceps|triseps|tricpes|trceps|tricep)\b/gi, 'tríceps'], [/\b(cuadriceps|cuadricep|cuadriseps|cuadricpes)\b/gi, 'cuádriceps'], [/\bgluteos\b/gi, 'glúteos'], [/\bgluteo\b/gi, 'glúteo'],
+  [/\bmaquinas\b/gi, 'máquinas'], [/\bmaquina\b/gi, 'máquina'], [/\bextension\b/gi, 'extensión'], [/\b(extesniones|extenciones|estensiones)\b/gi, 'extensiones'], [/\bjalon\b/gi, 'jalón'], [/\belevacion\b/gi, 'elevación'], [/\babduccion\b/gi, 'abducción'], [/\baduccion\b/gi, 'aducción'],
+  [/\b(trusth|trusht|trush|thrusth|trust)\b/gi, 'thrust'], [/\bmarillo\b/gi, 'martillo'], [/\bñaterales\b/gi, 'laterales'], [/\bpantorilla\b/gi, 'pantorrilla'], [/\bsentadila\b/gi, 'sentadilla'], [/\bbulgara\b/gi, 'búlgara'], [/\bfrances\b/gi, 'francés'], [/\beliptica\b/gi, 'elíptica'],
+  [/\bdia\b/gi, 'día'], [/\bdias\b/gi, 'días'], [/\brepeticion\b/gi, 'repetición'], [/\btecnica\b/gi, 'técnica'], [/\brotacion\b/gi, 'rotación'], [/\bcompresion\b/gi, 'compresión'], [/\bposicion\b/gi, 'posición'], [/\babdomen bajo\b/gi, 'abdomen bajo'], [/\bisquiotibiales\b/gi, 'isquiotibiales'],
+  [/\bbiserie\b/gi, 'biserie'], [/\btriserie\b/gi, 'triserie'], [/\b(aumetar|aumnetar)\b/gi, 'aumentar'], [/\bdescanzo\b/gi, 'descanso'], [/\bestiramientos\b/gi, 'estiramientos'], [/\bmusculo\b/gi, 'músculo'], [/\bmusculos\b/gi, 'músculos'], [/\bproteina\b/gi, 'proteína'], [/\bplatano\b/gi, 'plátano']];
+const conCaso = (orig, rep) => orig === orig.toUpperCase() && orig.length > 1 ? rep.toUpperCase() : orig[0] === orig[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
+const ortoTxt = t => { let x = String(t ?? ''); if (!x) return x; for (const [re, rep] of ORTO) x = x.replace(re, m => conCaso(m, rep)); return x; };
+function ortoRutina(r) { for (const k of ['titulo', 'objetivo', 'precauciones', 'notas']) if (r[k]) r[k] = ortoTxt(r[k]); for (const d of r.dias || []) { d.nombre = ortoTxt(d.nombre); for (const it of d.items || []) for (const k of ['nombre', 'detalle', 'indic', 'nota']) if (it[k]) it[k] = ortoTxt(it[k]); } return r; }
+// 📝 revisa TODO el texto con la IA (o con el diccionario si no hay IA) y te muestra los cambios para aprobarlos
+async function revisarOrtografia(tipo) {
+  const obj = tipo === 'rutina' ? RT : ED; if (!obj) return;
+  const campos = []; const add = (o, k) => { if (o && typeof o[k] === 'string' && o[k].trim()) campos.push([o, k]); };
+  if (tipo === 'rutina') { ['titulo', 'objetivo', 'precauciones', 'notas'].forEach(k => add(obj, k)); for (const d of obj.dias || []) { add(d, 'nombre'); for (const it of d.items || []) ['nombre', 'detalle', 'indic', 'nota'].forEach(k => add(it, k)); } }
+  else { ['titulo', 'notas', 'cabeceraTxt'].forEach(k => add(obj, k)); for (const d of obj.dias || []) { add(d, 'nombre'); for (const cm of d.comidas || []) { add(cm, 'nombre'); for (const it of cm.items || []) ['txt', 'nota', 'libre', 'n'].forEach(k => add(it, k)); } } }
+  const textos = [...new Set(campos.map(([o, k]) => o[k]))]; if (!textos.length) return toast('No hay texto para revisar.');
+  toast('📝 Revisando la ortografía…', 30000);
+  let cambios = textos.map(t => ({ de: t, a: ortoTxt(t) })).filter(x => x.a !== x.de);
+  if (iaLista()) { try { const r = await iaPedir(`Corrige la ORTOGRAFÍA, las tildes y los errores de tipeo de estos textos de una ${tipo} de gimnasio en español (Bolivia). Mantén el sentido, los números, las cantidades y el formato; no cambies nombres propios ni marcas; usa los nombres correctos de ejercicios y alimentos (bíceps, tríceps, cuádriceps, hip thrust, jalón, máquina…). Devuelve SOLO los que cambian. JSON {"cambios":[{"de":"texto original EXACTO","a":"texto corregido"}]}\nTEXTOS: ${JSON.stringify(textos.slice(0, 400))}`, { temp: 0, sensible: false, largo: textos.length > 120 });
+    const set = new Set(textos), m = new Map(cambios.map(x => [x.de, x.a])); for (const x of r.cambios || []) if (set.has(x.de) && x.a && x.a !== x.de) m.set(x.de, String(x.a)); cambios = [...m].map(([de, a]) => ({ de, a })); } catch (e) { console.warn('orto', e); } }
+  toast('', 1);
+  if (!cambios.length) return toast('✅ Ortografía revisada: está todo bien escrito.', 4000);
+  const md = modal(`<h3>📝 Ortografía · ${cambios.length} corrección${cambios.length > 1 ? 'es' : ''}</h3><p class="small mut" style="margin-top:0">Desmarca la que no quieras cambiar.</p><div style="max-height:55vh;overflow:auto">${cambios.map((x, i) => `<label class="row" style="align-items:flex-start;gap:8px;margin:6px 0"><input type="checkbox" data-oc="${i}" checked><span><s style="color:#c0392b">${esc(x.de)}</s><br><b style="color:#2b8a3e">${esc(x.a)}</b></span></label>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="oc-ok">✔ Aplicar correcciones</button><button data-cerrar>Cancelar</button></div>`);
+  md.querySelector('#oc-ok').onclick = () => { const ok = new Map(cambios.filter((x, i) => md.querySelector(`[data-oc="${i}"]`).checked).map(x => [x.de, x.a])); let n = 0;
+    for (const [o, k] of campos) if (ok.has(o[k])) { o[k] = ok.get(o[k]); n++; }
+    cerrar(); if (tipo === 'rutina') { renderRutina(); rmarcar(); } else { renderEditor(); marcar(); } toast(`✅ ${n} texto${n === 1 ? '' : 's'} corregido${n === 1 ? '' : 's'}`); };
+}
 async function imagenesLibro(r) {
   await cargarLib(LIB.h2c); const cli = S.clientes[r.cid], sexo = cli?.sexo === 'H' ? 'H' : 'M', rv = { sin: [] };
-  const rr = JSON.parse(JSON.stringify(r));
+  const rr = ortoRutina(JSON.parse(JSON.stringify(r)));
   for (const d of rr.dias) for (const it of d.items) if (it.tipo === 'ej') { const f = figuraEj(it, sexo); it._fig = f?.u; if (!f) rv.sin.push(it.nombre); }
   window.REV_RUT = { sin: [...new Set(rv.sin.map(x => x.replace(/^./, c => c.toUpperCase())))], sexo };
   const pags = DISENOS.rutinaLibro(rr, { sexo, cliente: cli?.nombre || r.titulo || '', cel: cfg().telLibro || '62275500', objetivo: r.objetivo, inicio: fmtF(r.inicio), fin: finRutina(r) ? fmtF(finRutina(r)) : '' });
@@ -3776,7 +3806,7 @@ async function imagenesLibro(r) {
   box.innerHTML = ''; return out;
 }
 async function fotoUnica(r) {
-  await cargarLib(LIB.h2c); const cli = S.clientes[r.cid], sexo = cli?.sexo === 'H' ? 'H' : 'M', rr = JSON.parse(JSON.stringify(r));
+  await cargarLib(LIB.h2c); const cli = S.clientes[r.cid], sexo = cli?.sexo === 'H' ? 'H' : 'M', rr = ortoRutina(JSON.parse(JSON.stringify(r)));
   for (const d of rr.dias) for (const it of d.items) if (it.tipo === 'ej') it._fig = figuraEj(it, sexo)?.u;
   const h = DISENOS.rutinaUnaFoto(rr, { sexo, cliente: cli?.nombre || r.titulo || '', cel: cfg().telLibro || '62275500', objetivo: r.objetivo, inicio: fmtF(r.inicio), fin: finRutina(r) ? fmtF(finRutina(r)) : '' });
   try { await Promise.all(['800 16px Manrope', '700 16px "Barlow Condensed"', 'italic 900 16px Montserrat'].map(f => document.fonts.load(f))); } catch (e) {}
@@ -4030,6 +4060,7 @@ $('#rt-items').addEventListener('click', async e => {
 $('#rt-borrar').onclick = async () => { if (await confirmar('Eliminar rutina', `Se eliminará «${RT.titulo || 'Rutina'}».`)) { const cid = RT.cid; await del('rutinas', RT.id); RT = null; ir(cid ? 'c-' + cid : 'rutinas'); } };
 
 async function docRutina(r, modelo) {
+  r = ortoRutina(JSON.parse(JSON.stringify(r)));
   modelo = modelo || modeloRut(r); if (modelo === 'libro') modelo = 'power';
   if ((modelo === 'power' || modelo === 'pclaro') && window.DISENOS) return { titulo: 'Rutina de entrenamiento', ...(await DISENOS.rutinaPower(r, modelo === 'pclaro')) };
   const cli = S.clientes[r.cid], c = cfg();
@@ -5436,6 +5467,8 @@ function dictarCambios(base, esNueva, inicial, extra) {
     } });
 }
 $('#ed-cambios').onclick = () => dictarCambios(ED, false);
+$('#ed-orto')?.addEventListener('click', () => revisarOrtografia('dieta'));
+$('#rt-orto')?.addEventListener('click', () => revisarOrtografia('rutina'));
 $('#ed-ia').onclick = () => iaLista() ? iaRevisarDieta(ED) : pedirIA();
 
 /* =================== EVALUACIONES DEL DÍA (ver, enviar, seguir, borrar) =================== */
@@ -7998,5 +8031,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }
