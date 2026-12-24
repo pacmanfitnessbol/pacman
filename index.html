@@ -131,7 +131,7 @@ input,select,textarea{border-radius:14px}
   <span id="sync" title="">Conectando…</span><button id="ayuda" aria-label="Ayuda" title="¿Cómo se usa esta sección?">?</button>
   <nav id="nav">
     <a href="#evaluacion">📋 Evaluación</a><a href="#clientes">👥 Clientes</a><a href="#dietas">🥗 Dietas</a><a href="#rutinas">💪 Rutinas</a><a href="#pro">🏆 Atletas Pro</a><a href="#aprende">📚 Información</a>
-    <details id="mas"><summary>☰ Más</summary><div><a href="#suplementos">💊 Suplementos</a><a href="#recetas">🍲 Recetas</a><a href="#alimentos">🍎 Alimentos</a><a href="#negocio">💼 Negocio y cobros</a><a href="#precios">💰 Precios</a><a href="#archivos">🗂 Archivos</a><a href="#importar">📥 Importar</a><a href="#ajustes">⚙️ Ajustes</a></div></details>
+    <details id="mas"><summary>☰ Más</summary><div><a href="#suplementos">💊 Suplementos</a><a href="#recetas">🍲 Recetas</a><a href="#alimentos">🍎 Alimentos</a><a href="#servicios">🤝 Tus servicios</a><a href="#negocio">💼 Negocio y cobros</a><a href="#precios">💰 Precios</a><a href="#archivos">🗂 Archivos</a><a href="#importar">📥 Importar</a><a href="#ajustes">⚙️ Ajustes</a></div></details>
   </nav>
 </div></header>
 <div id="estado"><div>Cargando tus datos…</div></div>
@@ -507,6 +507,11 @@ select.est{width:auto;padding:2px 6px;font-size:13px;margin-left:6px;border-radi
 .btnfile{display:inline-flex;align-items:center;gap:4px;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:32px;font-weight:600;color:var(--ink);background:var(--card)}.btnfile img{width:32px;height:32px;object-fit:cover;border-radius:4px}
 .addbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.addbar button{font-size:16px}
 </style>
+<section id="v-servicios" class="view hide">
+  <div class="cli-top"><h2>🤝 Tus servicios</h2></div>
+  <p class="small mut" style="margin-top:-6px">Solo para ti: el plan de cada clienta, su calendario con asistencia, permisos, cobros con tacto y comprobantes. Se sincroniza en tus equipos.</p>
+  <div id="sv-box"></div>
+</section>
 <section id="v-negocio" class="view hide">
   <div class="cli-top"><h2>💼 Negocio y cobros</h2></div>
   <p class="small mut" style="margin-top:-6px">Quién pagó, quién debe, quién se está alejando y cómo va tu mes. Todo se sincroniza en tus equipos.</p>
@@ -751,7 +756,7 @@ select.est{width:auto;padding:2px 6px;font-size:13px;margin-left:6px;border-radi
 <div id="toast" class="hide"></div>
 <div id="render"></div>
 
-<script>window.PACMAN_V=1798135901</script>
+<script>window.PACMAN_V=1798138899</script>
 <script src="lib/firebase.js"></script>
 <script src="lib/fluent.js"></script>
 <script src="lib/qrcode.js"></script>

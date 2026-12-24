@@ -6372,7 +6372,8 @@ const cuandoTxt = f => f > 1 ? `en ${f} días` : f === 1 ? 'mañana' : f === 0 ?
 function renderAvisos() {
   const box = $('#er-avisos'); if (!box) return;
   const l = pendientesEval(), dl = avisosDieta(), cada = +cfg().cadaDias || 15, n = l.length + dl.length;
-  box.innerHTML = `<details class="card" style="margin-bottom:14px;border-left:5px solid #f08c00"${n && !AV_CERRADO ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:17px">🔔 ${n ? `Tienes ${n} ${n === 1 ? 'aviso' : 'avisos'}${dl.length ? ` · 🥗 ${dl.length} cambio${dl.length > 1 ? 's' : ''} de dieta` : ''}${l.length ? ` · 📋 ${l.length} evaluaci${l.length > 1 ? 'ones' : 'ón'}` : ''}` : 'Nadie pendiente: dietas y evaluaciones al día'}</summary>
+  const svA = svAvisos();
+  box.innerHTML = (svA.length ? `<a href="#servicios" class="card" style="display:block;margin-bottom:10px;border-left:5px solid #d8b45a;text-decoration:none;color:inherit"><b>💼 ${svA.length} ${svA.length === 1 ? 'aviso' : 'avisos'} de tus servicios</b><div class="small">${svA.slice(0, 3).map(x => esc(x.c.nombre) + ': ' + x.txt).join(' · ')}</div></a>` : '') + `<details class="card" style="margin-bottom:14px;border-left:5px solid #f08c00"${n && !AV_CERRADO ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:17px">🔔 ${n ? `Tienes ${n} ${n === 1 ? 'aviso' : 'avisos'}${dl.length ? ` · 🥗 ${dl.length} cambio${dl.length > 1 ? 's' : ''} de dieta` : ''}${l.length ? ` · 📋 ${l.length} evaluaci${l.length > 1 ? 'ones' : 'ón'}` : ''}` : 'Nadie pendiente: dietas y evaluaciones al día'}</summary>
     ${dl.length ? `<p style="margin:8px 0 4px;font-weight:700">🥗 Toca cambiar la dieta</p><div style="display:grid;gap:6px">${dl.map(x => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b style="margin-right:auto">${esc(x.c.nombre)} <span class="small" style="font-weight:400;color:${x.falta < 0 ? '#c92a2a' : '#e8590c'}">su dieta de ${x.sem} semana${x.sem > 1 ? 's' : ''} vence ${cuandoTxt(x.falta)} (${esc(fmtF(x.venc))})</span></b><button class="mini pri" data-avdieta="${esc(x.c.id)}">🥗 Nueva dieta</button><button class="mini" data-avcal="${esc(x.k)}">📅 Aviso en mi cel</button><button class="mini" data-avok="${esc(x.k)}">✓ Listo</button></div>`).join('')}</div>` : ''}
     ${l.length ? `<p style="margin:10px 0 4px;font-weight:700">📋 Toca evaluar</p>` : ''}
     <p class="small mut" style="margin:6px 0">Evalúo cada <select id="av-cada" style="width:auto;display:inline-block;padding:2px 6px">${[7, 10, 14, 15, 21, 30].map(n => `<option${n === cada ? ' selected' : ''}>${n}</option>`).join('')}</select> días (en la ficha de cada clienta puedes poner otro). Te aviso con sonido a la hora en que entrena cada clienta.</p>
@@ -6687,6 +6688,169 @@ function renderNegocio() {
     ${enf.map(x => `<div class="neg-row neg-${x.dias >= umbralEnfria() * 2 ? 'mal' : 'pron'}"><div><b>${esc(x.c.nombre)}</b><small>Última actividad hace ${x.dias} días (${fmtF(x.ult)})</small></div><div class="row"><button class="mini pri" data-ne="${x.c.id}">📲 Escribirle</button><button class="mini" data-nok="${x.c.id}">👍 Ya hablé</button><button class="mini" data-narch="${x.c.id}">📦 Ya no entrena</button></div></div>`).join('') || '<p class="mut">✅ Todas tus clientas tienen actividad reciente.</p>'}</div>`;
 }
 let NEG_F = '';
+/* =================== 💼 TUS SERVICIOS: planes, calendario con asistencia, cobros con tacto y recibos =================== */
+// Todo vive en la ficha de cada clienta: c.serv = { planes:[…], asist:{fecha:'ok'|'falta'|'perm'}, reprog:[{de,a}], rec:{clave:fecha} } · los pagos usan c.pagos (con plan: id)
+const SV_TIPOS = { pres: '🏋 Clases presenciales', online: '💻 Entrenamiento online', dieta: '🥗 Solo dieta y seguimiento', prep: '🏆 Preparación para competir' };
+const SV_FORMAS = { adel: 'Todo adelantado', mitad: 'Mitad al inicio y mitad a mitad del plan', clase: 'Por clase' };
+const SV_DIAS = [['1', 'Lun'], ['2', 'Mar'], ['3', 'Mié'], ['4', 'Jue'], ['5', 'Vie'], ['6', 'Sáb'], ['0', 'Dom']];
+let SV_SEM = 0, SV_F = 'avisos';
+const svDe = c => ({ planes: [], asist: {}, reprog: [], rec: {}, ...(c.serv || {}) });
+const svOculto = () => !!cfg().svOcultar, svBs = n => svOculto() ? 'Bs •••' : 'Bs ' + fmt(+n || 0, 0);
+const dow = f => new Date(f + 'T12:00').getDay();
+function svPlan(c) { const pl = svDe(c).planes; return pl.length ? pl[pl.length - 1] : null; }
+function svFechas(c, p) {
+  const sv = svDe(c), out = new Set(); if (!p?.inicio) return [];
+  for (let f = p.inicio, n = 0; f <= (p.fin || p.inicio) && n < 400; f = sumarDias(f, 1), n++) if ((p.dias || []).includes(String(dow(f)))) out.add(f);
+  for (const r of sv.reprog) { if (r.plan && r.plan !== p.id) continue; out.delete(r.de); if (r.a) out.add(r.a); }
+  return [...out].sort();
+}
+function svEstado(c, p = svPlan(c)) {
+  if (!p) return null; const sv = svDe(c), hoy = C.hoy(), fechas = svFechas(c, p), dadas = fechas.filter(f => sv.asist[f] === 'ok').length, faltas = fechas.filter(f => sv.asist[f] === 'falta').length;
+  const perms = sv.reprog.filter(r => (!r.plan || r.plan === p.id)).length, usadas = dadas + faltas, total = +p.clases || fechas.length, quedan = Math.max(0, total - usadas);
+  const pagado = (c.pagos || []).filter(x => x.plan === p.id).reduce((a, x) => a + (+x.monto || 0), 0), precio = +p.precio || 0, debe = Math.max(0, precio - pagado);
+  const mitadF = p.mitadFecha || (p.inicio && p.fin ? sumarDias(p.inicio, Math.round(diasEntre(p.inicio, p.fin) / 2)) : '');
+  const prox = fechas.find(f => f >= hoy && !sv.asist[f]) || '', ult2 = fechas.filter(f => f < hoy && sv.asist[f]).slice(-2);
+  return { p, fechas, dadas, faltas, perms, usadas, total, quedan, pagado, precio, debe, mitadF, prox, faltasSeguidas: ult2.length === 2 && ult2.every(f => sv.asist[f] === 'falta'), vence: p.fin, dVence: p.fin ? diasEntre(hoy, p.fin) : null };
+}
+// lo bueno de su avance, para abrir cada mensaje con su progreso (nunca un cobro frío)
+function svLogro(c) { const med = avanceMedidas(c); if (!med) return ''; const x = ['cintura', 'grasa', 'peso', 'abdomen', 'gluteo', 'magra'].map(k => med.out.find(o => o.k === k && o.bien === 1)).find(Boolean); if (!x) return '';
+  return x.k === 'grasa' ? `bajaste ${fmt(Math.abs(x.d), 1)} % de grasa` : x.k === 'magra' ? `ganaste ${fmt(Math.abs(x.d), 1)} kg de masa magra` : `tu ${x.l.toLowerCase()} ${x.d < 0 ? 'bajó' : 'subió'} ${fmt(Math.abs(x.d), 1)} ${x.u}`; }
+const svDiasTxt = p => SV_DIAS.filter(([k]) => (p.dias || []).includes(k)).map(x => x[1].toLowerCase()).join(', ');
+const SV_MSG = {
+  bienvenida: (c, e) => `Hola ${separarNombre(c)[0]} 😊 ¡Bienvenida al equipo Pacman! Te dejo tu plan para que lo tengas a mano:\n📅 ${e.p.porSem || (e.p.dias || []).length} clases por semana (${svDiasTxt(e.p)}) · del ${fmtF(e.p.inicio)} al ${fmtF(e.p.fin)} · ${e.total} clases\n💳 Bs ${fmt(e.precio, 0)}${e.p.forma === 'mitad' ? `: mitad al inicio y mitad el ${fmtF(e.mitadF)}` : e.p.forma === 'clase' ? ' por clase' : ' al inicio'}\n🔄 Si no puedes venir, avísame hasta ${e.p.avisoH || 12} h antes y reprogramamos tu clase. Sin aviso, la clase se cuenta.\n¡Vamos con todo! 💪`,
+  quedan: (c, e) => { const l = svLogro(c), dias = e.fechas.filter(f => f >= C.hoy() && !svDe(c).asist[f]).slice(0, 2).map(f => new Date(f + 'T12:00').toLocaleDateString('es-BO', { weekday: 'long' })); return `Hola ${separarNombre(c)[0]} 💪 ¡Qué buen mes! Ya llevamos ${e.usadas} de ${e.total} clases${l ? ` y ${l}` : ''}. Te ${e.quedan === 1 ? 'queda 1 clase' : `quedan ${e.quedan} clases`}${dias.length ? ` (${dias.join(' y ')})` : ''}. ¿Seguimos con el próximo mes? Así te reservo tus mismos horarios 📅`; },
+  mitad: (c, e) => `Hola ${separarNombre(c)[0]} 😊 Te recuerdo que este ${fmtF(e.mitadF)} corresponde la segunda parte de tu plan (Bs ${fmt(e.debe, 0)}). Puedes pagarme en la clase o por QR, como te quede mejor. ¡Vas excelente!`,
+  pendiente: (c, e) => `Hola ${separarNombre(c)[0]} 😊 Para dejar tu plan en orden: queda pendiente Bs ${fmt(e.debe, 0)} de tu plan del ${fmtF(e.p.inicio)} al ${fmtF(e.p.fin)}. Puedes pagarme en la clase o por QR, como te quede mejor 🙌`,
+  vencio: (c, e) => `Hola ${separarNombre(c)[0]}, ¿cómo estás? 😊 Tu plan terminó el ${fmtF(e.p.fin)} y quería saber si seguimos, para guardarte tus horarios${svDiasTxt(e.p) ? ' de ' + svDiasTxt(e.p) : ''}. Si este mes prefieres pausar, también está bien, solo avísame 🙌`,
+  faltas: c => `Hola ${separarNombre(c)[0]} 😊 Te extrañamos en las últimas clases. ¿Todo bien? Si necesitas cambiar tus horarios, dime y lo acomodamos 💪`,
+  gracias: (c, e, x) => `¡Gracias, ${separarNombre(c)[0]}! 🙌 Te envío tu comprobante. ${e ? `Tu plan va del ${fmtF(e.p.inicio)} al ${fmtF(e.p.fin)} · ${e.total} clases. ` : ''}¡A seguir rompiéndola! 💪`,
+};
+// avisos de cobro y de seguimiento, ordenados por urgencia
+function svAvisos() {
+  const out = [], hoy = C.hoy();
+  for (const c of clientesActivos()) { const e = svEstado(c); if (!e) continue;
+    const nueva = svDe(c).planes.some(p => p !== e.p && p.inicio > e.p.inicio);
+    if (e.dVence != null && e.dVence < 0 && !nueva) { if (-e.dVence <= 45) out.push({ c, e, k: 'vencio', ord: 0, txt: `Su plan terminó el ${fmtF(e.p.fin)} y no renovó`, col: 'mal' }); continue; }
+    if (e.p.forma === 'mitad' && e.debe > 0 && e.mitadF && hoy >= sumarDias(e.mitadF, -2) && e.pagado > 0) out.push({ c, e, k: 'mitad', ord: hoy > e.mitadF ? 1 : 3, txt: `Segunda mitad: ${svBs(e.debe)} ${hoy > e.mitadF ? 'desde el ' + fmtF(e.mitadF) : 'el ' + fmtF(e.mitadF)}`, col: hoy > e.mitadF ? 'mal' : 'pron' });
+    else if (e.debe > 0 && e.p.forma !== 'clase' && diasEntre(e.p.inicio, hoy) >= (e.p.forma === 'mitad' ? 0 : 3)) out.push({ c, e, k: 'pendiente', ord: 2, txt: `Pendiente ${svBs(e.debe)} de su plan`, col: 'mal' });
+    if (e.quedan <= 2 && e.quedan > 0 && !nueva) out.push({ c, e, k: 'quedan', ord: 4, txt: `Le ${e.quedan === 1 ? 'queda 1 clase' : `quedan ${e.quedan} clases`}: momento de renovar`, col: 'pron' });
+    else if (e.dVence != null && e.dVence <= 3 && e.dVence >= 0 && !nueva) out.push({ c, e, k: 'quedan', ord: 4, txt: `Su plan vence ${cuandoTxt(e.dVence)}`, col: 'pron' });
+    if (e.faltasSeguidas) out.push({ c, e, k: 'faltas', ord: 5, txt: 'Faltó 2 veces seguidas sin avisar', col: 'pron' });
+  }
+  return out.sort((a, b) => a.ord - b.ord);
+}
+function svEditar(cid, renovar) {
+  const c = S.clientes[cid]; if (!c) return; const prev = svPlan(c), base = renovar && prev ? { ...prev, id: '', inicio: sumarDias(prev.fin, 1), fin: sumarDias(prev.fin, diasEntre(prev.inicio, prev.fin) + 1), mitadFecha: '' } : prev && !renovar ? prev : { tipo: 'pres', dias: ['1', '3', '5'], inicio: C.hoy(), fin: sumarDias(C.hoy(), 29), precio: cfg().montoBase || '', forma: 'mitad', avisoH: cfg().svAvisoH || 12, maxPerm: cfg().svMaxPerm ?? 2 };
+  const m = modal(`<h3>💼 ${renovar ? 'Renovar plan' : prev ? 'Editar plan' : 'Nuevo plan'} · ${esc(c.nombre)}</h3>
+    <label>Servicio<select id="sv-t">${Object.entries(SV_TIPOS).map(([k, l]) => `<option value="${k}"${base.tipo === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="small" style="margin:8px 0 4px;font-weight:700">Días de clase</div><div class="chips" id="sv-d">${SV_DIAS.map(([k, l]) => `<button class="mini${(base.dias || []).includes(k) ? ' on' : ''}" data-dd="${k}">${l}</button>`).join('')}</div>
+    <div class="row"><label style="max-width:170px">Inicio<input type="date" id="sv-i" value="${base.inicio}"></label><label style="max-width:170px">Fin<input type="date" id="sv-f" value="${base.fin}"></label><label style="max-width:130px">N.º de clases<input type="number" id="sv-n" value="${base.clases || ''}" placeholder="auto"></label></div>
+    <div class="row"><label style="max-width:160px">Precio (Bs)<input type="number" inputmode="decimal" id="sv-p" value="${base.precio || ''}" placeholder="Ej: 400"></label><label style="flex:1 1 220px">Forma de pago<select id="sv-fp">${Object.entries(SV_FORMAS).map(([k, l]) => `<option value="${k}"${base.forma === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="row"><label style="max-width:200px">Aviso para permiso (horas antes)<input type="number" id="sv-ah" value="${base.avisoH ?? 12}"></label><label style="max-width:200px">Permisos por plan<input type="number" id="sv-mp" value="${base.maxPerm ?? 2}"></label></div>
+    <label>Nota (opcional)<input id="sv-no" value="${esc(base.nota || '')}" placeholder="Ej: horario 7:00"></label>
+    <p class="small mut" id="sv-cal"></p>
+    <div class="row"><button class="pri" id="sv-ok">💾 Guardar${prev && !renovar ? '' : ' y enviar bienvenida'}</button>${prev && !renovar ? '<button id="sv-del" style="color:#c0392b">🗑 Borrar plan</button>' : ''}<button data-cerrar>Cancelar</button></div>`);
+  const lee = () => { const dias = [...m.querySelectorAll('#sv-d .on')].map(b => b.dataset.dd); return { ...base, id: base.id || 'pl' + nid(), tipo: m.querySelector('#sv-t').value, dias, porSem: dias.length, inicio: m.querySelector('#sv-i').value, fin: m.querySelector('#sv-f').value, clases: +m.querySelector('#sv-n').value || 0, precio: +m.querySelector('#sv-p').value || 0, forma: m.querySelector('#sv-fp').value, avisoH: +m.querySelector('#sv-ah').value || 12, maxPerm: +m.querySelector('#sv-mp').value, nota: m.querySelector('#sv-no').value.trim() }; };
+  const calc = () => { const p = lee(), n = svFechas({ ...c, serv: { ...svDe(c), reprog: [] } }, p).length; m.querySelector('#sv-cal').textContent = `📅 ${n} clases en ese periodo${p.clases && p.clases !== n ? ` (pusiste ${p.clases})` : ''}${p.precio && (p.clases || n) ? ` · ${svBs(p.precio / (p.clases || n))} por clase` : ''}.`; };
+  m.querySelector('#sv-d').onclick = e => { const b = e.target.closest('[data-dd]'); if (b) { b.classList.toggle('on'); calc(); } };
+  m.addEventListener('input', calc); calc();
+  m.querySelector('#sv-del')?.addEventListener('click', async () => { if (!await confirmar('Borrar plan', 'Se borra este plan (los pagos quedan guardados).')) return; const sv = svDe(S.clientes[cid]); await put('clientes', { ...S.clientes[cid], serv: { ...sv, planes: sv.planes.filter(x => x.id !== prev.id) } }); cerrar(); pintar(); });
+  m.querySelector('#sv-ok').onclick = async () => { const p = lee(); if (!p.dias.length) return toast('Elige los días de clase.'); if (!p.inicio || !p.fin || p.fin < p.inicio) return toast('Revisa las fechas de inicio y fin.');
+    if (!p.clases) p.clases = svFechas({ ...c, serv: { ...svDe(c), reprog: [] } }, p).length;
+    const sv = svDe(S.clientes[cid]), planes = prev && !renovar ? sv.planes.map(x => x.id === prev.id ? p : x) : [...sv.planes, p];
+    setCfg({ montoBase: p.precio || cfg().montoBase, svAvisoH: p.avisoH, svMaxPerm: p.maxPerm });
+    await put('clientes', { ...S.clientes[cid], serv: { ...sv, planes }, pago: { monto: p.precio, cada: 'mes', vence: p.fin } }); cerrar(); toast('✅ Plan guardado'); pintar();
+    if (!(prev && !renovar)) { const c2 = S.clientes[cid]; svMensaje(c2, 'bienvenida', svEstado(c2, p)); } };
+}
+function svMensaje(c, k, e) {
+  const sv = svDe(c), clave = k + '-' + (e?.p?.id || ''), ya = sv.rec[clave], hace = ya ? diasEntre(ya, C.hoy()) : null;
+  const enPersona = ya && hace < 7 && k !== 'bienvenida' && k !== 'gracias';
+  const m = modal(`<h3>💬 Mensaje para ${esc(c.nombre)}</h3>
+    ${enPersona ? `<div class="pro-alerta pa-aviso">Ya le escribiste ${hace === 0 ? 'hoy' : `hace ${hace} día${hace > 1 ? 's' : ''}`}. Mejor <b>díselo en persona${e?.prox ? ` en su próxima clase (${fmtF(e.prox)})` : ''}</b>, con naturalidad. Insistir por mensaje se siente a presión.</div>` : ''}
+    <textarea id="sv-tx" rows="8" style="width:100%">${esc(SV_MSG[k](c, e))}</textarea><p class="small mut">Puedes cambiar el texto antes de enviarlo. Pacman no envía nada solo.</p>
+    <div class="row"><button class="pri" id="sv-wa" style="background:#25a35a;border-color:#25a35a">📤 ${enPersona ? 'Enviar igual por WhatsApp' : 'Enviar por WhatsApp'}</button><button id="sv-cp">📋 Copiar</button><button data-cerrar>Cerrar</button></div>`);
+  const marca = async () => { const c2 = S.clientes[c.id], s2 = svDe(c2); await put('clientes', { ...c2, serv: { ...s2, rec: { ...s2.rec, [clave]: C.hoy() } } }); };
+  m.querySelector('#sv-wa').onclick = async () => { waTexto(c, m.querySelector('#sv-tx').value); await marca(); cerrar(); };
+  m.querySelector('#sv-cp').onclick = async () => { try { await navigator.clipboard.writeText(m.querySelector('#sv-tx').value); toast('Copiado'); } catch (er) {} await marca(); };
+}
+async function svRecibo(c, pago, e) {
+  const P = cfg(), r = $('#render');
+  r.innerHTML = `<div class="sv-rc" style="width:760px;background:#fbf9f2;font-family:Inter,Arial;color:#1d2b24;border-radius:0;overflow:hidden">
+    <div style="background:radial-gradient(ellipse at 20% 20%,#155238 0,#0c3a29 60%,#072519 100%);padding:26px 34px;border-bottom:6px solid #d8b45a;display:flex;align-items:center;gap:16px"><img src="rutina/logo.png" style="height:56px"><div><div style="font:700 12px Inter;letter-spacing:.22em;color:#e9c463">PACMAN FITNESS</div><div style="font:900 italic 30px Montserrat,Arial;color:#e9c463;white-space:nowrap">Comprobante de pago</div></div></div>
+    <div style="padding:24px 34px;font-size:17px;line-height:1.7"><div><b>Clienta:</b> ${esc(c.nombre)}</div><div><b>Fecha:</b> ${esc(fmtF(pago.fecha))}</div><div><b>Medio:</b> ${esc(pago.medio || '')}</div>${e ? `<div><b>Servicio:</b> ${esc((SV_TIPOS[e.p.tipo] || '').replace(/^\S+\s/, ''))} · ${e.total} clases (${esc(svDiasTxt(e.p))})</div><div><b>Periodo:</b> ${esc(fmtF(e.p.inicio))} al ${esc(fmtF(e.p.fin))}</div>` : ''}
+    <div style="margin-top:16px;background:#0d3f2b;color:#fff;border-radius:14px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;border:2px solid #d8b45a"><span style="font:700 15px Inter;letter-spacing:.1em;color:#e9c463">MONTO RECIBIDO</span><b style="font:900 italic 36px Montserrat,Arial">Bs ${fmt(+pago.monto, 0)}</b></div>
+    ${e && e.debe > 0 ? `<div style="margin-top:10px;font-size:15px">Saldo pendiente del plan: <b>Bs ${fmt(e.debe, 0)}</b>${e.p.forma === 'mitad' ? ` (hasta el ${esc(fmtF(e.mitadF))})` : ''}</div>` : e ? '<div style="margin-top:10px;font-size:15px;color:#2b8a3e;font-weight:800">✔ Plan pagado por completo</div>' : ''}</div>
+    <div style="background:#0c3a29;color:#cfe3d8;padding:14px 34px;display:flex;justify-content:space-between;font-size:14px;border-top:4px solid #d8b45a"><span>${esc(P.nombre || 'Rodrigo Chura')}${P.tel ? ' · WhatsApp ' + esc(P.tel) : ''}</span><b style="font:900 italic 16px Montserrat,Arial;color:#e9c463">¡Gracias por tu confianza!</b></div></div>`;
+  await Promise.all([...r.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(o => { i.onload = i.onerror = o; })));
+  const cv = await aCanvas(r.querySelector('.sv-rc'), 2); r.innerHTML = ''; return cv;
+}
+function svPago(cid) {
+  const c = S.clientes[cid], e = svEstado(c); if (!e) return svEditar(cid);
+  const sug = e.p.forma === 'mitad' && !e.pagado ? Math.round(e.precio / 2) : e.p.forma === 'clase' ? Math.round(e.precio / (e.total || 1)) : e.debe || e.precio;
+  const m = modal(`<h3>✔ Registrar pago · ${esc(c.nombre)}</h3><p class="small mut" style="margin-top:0">Plan ${fmtF(e.p.inicio)} – ${fmtF(e.p.fin)} · ${svBs(e.precio)} · pagado ${svBs(e.pagado)} · debe ${svBs(e.debe)}</p>
+    <div class="row"><label style="max-width:160px">Monto (Bs)<input type="number" inputmode="decimal" id="sp-m" value="${sug}"></label><label style="max-width:180px">Fecha<input type="date" id="sp-f" value="${C.hoy()}"></label></div>
+    <div class="row" id="sp-md" style="margin:8px 0">${['QR', 'Efectivo', 'Transferencia'].map((x, i) => `<button class="mini${i === 0 ? ' pri' : ''}" data-md="${x}">${x}</button>`).join('')}</div>
+    <div class="row"><button class="pri big" id="sp-ok" style="background:#25a35a;border-color:#25a35a">✔ Guardar y enviar comprobante</button><button id="sp-ok2">Solo guardar</button><button data-cerrar>Cancelar</button></div>`);
+  let medio = 'QR'; m.querySelector('#sp-md').onclick = ev => { const b = ev.target.closest('[data-md]'); if (!b) return; medio = b.dataset.md; m.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('pri', x === b)); };
+  const guarda = async env => { const pago = { fecha: m.querySelector('#sp-f').value || C.hoy(), monto: +m.querySelector('#sp-m').value || 0, medio, plan: e.p.id, hasta: e.p.fin }; if (!pago.monto) return toast('Pon el monto.');
+    const c0 = S.clientes[cid]; await put('clientes', { ...c0, pagos: [...(c0.pagos || []), pago], pago: { monto: e.precio, cada: 'mes', vence: e.p.fin } }); cerrar(); toast('✅ Pago guardado'); pintar();
+    if (env) { const c2 = S.clientes[cid], e2 = svEstado(c2); elegirEnvio(c2, '🧾 Enviar comprobante', () => svRecibo(c2, pago, e2), SV_MSG.gracias(c2, e2), `Comprobante ${c2.nombre} ${pago.fecha}`); } };
+  m.querySelector('#sp-ok').onclick = () => guarda(true); m.querySelector('#sp-ok2').onclick = () => guarda(false);
+}
+async function svMarcar(cid, f, k) {
+  const c = S.clientes[cid], sv = svDe(c), e = svEstado(c);
+  if (k === 'perm') {
+    const usados = e ? e.perms : 0, max = e?.p?.maxPerm ?? 2;
+    const m = modal(`<h3>🔄 Permiso · ${esc(c.nombre)} · ${fmtF(f)}</h3>${usados >= max ? `<div class="pro-alerta pa-aviso">Ya usó ${usados} de ${max} permisos de este plan. Según tu regla, esta clase se cuenta como falta (puedes reprogramar igual si lo ves justo).</div>` : `<p class="small">Permisos usados: ${usados} de ${max}. Regla: avisar hasta ${e?.p?.avisoH || 12} h antes.</p>`}
+      <label>Nueva fecha de la clase<input type="date" id="pm-a" value="${sumarDias(f, 1)}"></label>
+      <div class="row"><label><input type="checkbox" id="pm-t" checked> Avisó a tiempo</label></div>
+      <div class="row"><button class="pri" id="pm-ok">🔄 Reprogramar</button><button id="pm-f">❌ Contar como falta</button><button data-cerrar>Cancelar</button></div>`);
+    m.querySelector('#pm-ok').onclick = async () => { if (!m.querySelector('#pm-t').checked) return toast('Si no avisó a tiempo, según tu regla se cuenta como falta: usa «Contar como falta».', 6000); const a = m.querySelector('#pm-a').value; const c0 = S.clientes[cid], s0 = svDe(c0); await put('clientes', { ...c0, serv: { ...s0, asist: { ...s0.asist, [f]: 'perm' }, reprog: [...s0.reprog, { de: f, a, plan: e?.p?.id || '' }] } }); cerrar(); toast(`🔄 Clase pasada al ${fmtF(a)}`); pintar(); };
+    m.querySelector('#pm-f').onclick = async () => { cerrar(); svMarcar(cid, f, 'falta'); };
+    return;
+  }
+  const asist = { ...sv.asist }; if (asist[f] === k) delete asist[f]; else asist[f] = k;
+  await put('clientes', { ...c, serv: { ...sv, asist } }); pintar();
+}
+function renderServicios() {
+  const box = $('#sv-box'); if (!box) return;
+  const hoy = C.hoy(), act = clientesActivos(), conPlan = act.filter(c => svPlan(c)), av = svAvisos(), evs = pendientesEval(), dts = avisosDieta();
+  const lunes = sumarDias(hoy, -((dow(hoy) + 6) % 7) + SV_SEM * 7), semana = [...Array(7)].map((_, i) => sumarDias(lunes, i));
+  const delDia = f => conPlan.filter(c => { const e = svEstado(c); return e && e.fechas.includes(f); }).map(c => ({ c, st: svDe(c).asist[f] }));
+  const mes = hoy.slice(0, 7); let cob = 0, dadasMes = 0; const porTipo = {};
+  for (const c of act) { for (const x of c.pagos || []) if ((x.fecha || '').startsWith(mes)) { cob += +x.monto || 0; const p = svDe(c).planes.find(q => q.id === x.plan); const t = p?.tipo || 'otro'; porTipo[t] = (porTipo[t] || 0) + (+x.monto || 0); } for (const [f, v] of Object.entries(svDe(c).asist)) if (f.startsWith(mes) && v === 'ok') dadasMes++; }
+  const deben = conPlan.map(c => svEstado(c)).reduce((a, e) => a + (e.dVence >= -45 ? e.debe : 0), 0);
+  const chip = (cid, f, st) => `<div class="row" style="gap:4px">${[['ok', '✅'], ['perm', '🔄'], ['falta', '❌']].map(([k, ic]) => `<button class="mini${st === k ? ' pri' : ''}" data-sva="${cid}|${f}|${k}" title="${{ ok: 'Asistió', perm: 'Pidió permiso: reprogramar', falta: 'Faltó sin avisar (cuenta)' }[k]}">${ic}</button>`).join('')}</div>`;
+  const hoyL = delDia(hoy);
+  box.innerHTML = `<div class="row" style="justify-content:flex-end;margin:-4px 0 6px"><button class="mini" id="sv-ojo">${svOculto() ? '👁 Mostrar montos' : '🙈 Ocultar montos'}</button></div>
+  <div class="neg-kp"><div><small>Cobrado en el mes</small><b>${svBs(cob)}</b></div><div><small>Por cobrar</small><b style="color:#c0392b">${svBs(deben)}</b></div><div><small>Clases dadas en el mes</small><b>${dadasMes}</b></div><div><small>Por clase (promedio)</small><b>${dadasMes ? svBs(cob / dadasMes) : '—'}</b></div></div>
+  <div class="chips" style="margin:10px 0">${[['avisos', `🔔 Avisos (${av.length + evs.length + dts.length})`], ['hoy', `📅 Hoy (${hoyL.length})`], ['semana', '🗓 Semana'], ['planes', `👥 Planes (${conPlan.length})`], ['mes', '📊 Mes']].map(([k, l]) => `<button class="mini${SV_F === k ? ' on' : ''}" data-svf="${k}">${l}</button>`).join('')}</div>
+  ${SV_F === 'avisos' ? `<div class="card"><h3 style="margin-top:0">💳 Cobros con tacto</h3>${av.length ? av.map(x => `<div class="neg-row neg-${x.col}"><div><b>${esc(x.c.nombre)}</b><small>${x.txt}</small></div><div class="row"><button class="mini pri" data-svm="${x.c.id}|${x.k}">💬 Mensaje</button><button class="mini" data-svp="${x.c.id}">✔ Pago</button>${['vencio', 'quedan'].includes(x.k) ? `<button class="mini" data-svr="${x.c.id}">🔁 Renovar</button>` : ''}</div></div>`).join('') : '<p class="small mut">Todo al día 👏</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">📋 Seguimiento</h3>${evs.map(x => `<div class="neg-row neg-pron"><div><b>${esc(x.c.nombre)}</b><small>📏 Toca evaluar: última hace ${x.d} días (cada ${x.cada})</small></div><div class="row"><button class="mini" data-sve="${x.c.id}">Evaluar</button></div></div>`).join('')}${dts.map(x => `<div class="neg-row neg-${x.falta < 0 ? 'mal' : 'pron'}"><div><b>${esc(x.c.nombre)}</b><small>🥗 Su dieta de ${x.sem} semana${x.sem > 1 ? 's' : ''} termina ${cuandoTxt(x.falta)}</small></div><div class="row"><button class="mini" data-svd="${x.d.id}">Ver dieta</button></div></div>`).join('') || (evs.length ? '' : '<p class="small mut">Nada pendiente.</p>')}</div>` : ''}
+  ${SV_F === 'hoy' ? `<div class="card"><h3 style="margin-top:0">📅 Hoy · ${fmtF(hoy)}</h3>${hoyL.length ? hoyL.map(({ c, st }) => { const e = svEstado(c); return `<div class="neg-row"><div><b>${esc(c.nombre)}</b><small>${e.usadas} de ${e.total} clases · quedan ${e.quedan}${e.debe ? ' · debe ' + svBs(e.debe) : ''}</small></div>${chip(c.id, hoy, st)}</div>`; }).join('') : '<p class="small mut">Hoy no hay clases programadas.</p>'}</div>` : ''}
+  ${SV_F === 'semana' ? `<div class="card"><div class="row" style="align-items:center"><button class="mini" data-svs="-1">◀</button><h3 style="margin:0 auto">Semana del ${fmtF(lunes)}</h3><button class="mini" data-svs="1">▶</button></div>${semana.map(f => { const l = delDia(f); return `<div style="margin-top:10px"><b style="${f === hoy ? 'color:#0d3f2b;text-decoration:underline' : ''}">${new Date(f + 'T12:00').toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'short' })}</b>${l.length ? l.map(({ c, st }) => `<div class="neg-row"><div><b>${esc(c.nombre)}</b></div>${chip(c.id, f, st)}</div>`).join('') : '<div class="small mut">Sin clases</div>'}</div>`; }).join('')}</div>` : ''}
+  ${SV_F === 'planes' ? `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0 auto 0 0">👥 Planes</h3><select id="sv-nueva"><option value="">➕ Nuevo plan para…</option>${act.filter(c => !svPlan(c)).sort(porNombre).map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>
+    ${conPlan.sort(porNombre).map(c => { const e = svEstado(c), pct = Math.min(100, Math.round(e.usadas / (e.total || 1) * 100)); return `<div class="neg-row" style="display:block"><div class="row" style="align-items:center"><b style="margin-right:auto">${esc(c.nombre)}</b><span class="small">${SV_TIPOS[e.p.tipo] || ''}</span></div>
+      <div class="small">${esc(svDiasTxt(e.p))} · ${fmtF(e.p.inicio)} → ${fmtF(e.p.fin)} · ${svBs(e.precio)} (${SV_FORMAS[e.p.forma] || ''})</div>
+      <div style="height:10px;background:light-dark(#eef1ef,#2a2f2c);border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:linear-gradient(90deg,#0d3f2b,#25a35a)"></i></div>
+      <div class="small">✅ ${e.dadas} asistió · ❌ ${e.faltas} faltas · 🔄 ${e.perms} permisos · <b>quedan ${e.quedan}</b> · pagado ${svBs(e.pagado)}${e.debe ? ` · <b style="color:#c0392b">debe ${svBs(e.debe)}</b>` : ' · ✔ pagado'}</div>
+      <div class="row" style="margin-top:6px"><button class="mini" data-svp="${c.id}">✔ Pago</button><button class="mini" data-svx="${c.id}">✏ Editar</button><button class="mini" data-svr="${c.id}">🔁 Renovar</button><button class="mini" data-svm="${c.id}|bienvenida">💬 Bienvenida</button></div></div>`; }).join('') || '<p class="small mut">Todavía no hay planes. Crea el primero arriba.</p>'}</div>` : ''}
+  ${SV_F === 'mes' ? `<div class="card"><h3 style="margin-top:0">📊 Tu mes</h3><div class="small">Cobrado: <b>${svBs(cob)}</b> · Por cobrar: <b>${svBs(deben)}</b> · Clases dadas: <b>${dadasMes}</b></div>
+    ${Object.keys(porTipo).length ? `<h4 style="margin:10px 0 4px">Por servicio</h4>${Object.entries(porTipo).map(([t, v]) => `<div class="neg-row"><div><b>${SV_TIPOS[t] || 'Otros pagos'}</b></div><b>${svBs(v)}</b></div>`).join('')}` : ''}
+    <h4 style="margin:10px 0 4px">Asistencia por clienta</h4>${conPlan.map(c => { const e = svEstado(c), pas = e.fechas.filter(f => f < hoy).length, a = e.fechas.filter(f => f < hoy && svDe(c).asist[f] === 'ok').length; return `<div class="neg-row"><div><b>${esc(c.nombre)}</b><small>${a} de ${pas} clases pasadas</small></div><b>${pas ? Math.round(a / pas * 100) + ' %' : '—'}</b></div>`; }).join('')}
+    <div class="pro-alerta pa-aviso" style="margin-top:10px">💡 <b>Consejos para cobrar sin estrés:</b> cobra por adelantado o la mitad al empezar · usa paquetes de clases con fecha de fin · recuerda 3 días antes, no después · deja escrita la regla de permisos en la bienvenida · un solo recordatorio por mensaje, el siguiente en persona.</div></div>` : ''}`;
+}
+$('#sv-box')?.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.svf) { SV_F = d.svf; return renderServicios(); }
+  if (d.svs) { SV_SEM += +d.svs; return renderServicios(); }
+  if (b.id === 'sv-ojo') { await setCfg({ svOcultar: !svOculto() }); return setTimeout(renderServicios, 150); }
+  if (d.sva) { const [cid, f, k] = d.sva.split('|'); return svMarcar(cid, f, k); }
+  if (d.svm) { const [cid, k] = d.svm.split('|'), c = S.clientes[cid]; return svMensaje(c, k, svEstado(c)); }
+  if (d.svp) return svPago(d.svp); if (d.svx) return svEditar(d.svx); if (d.svr) return svEditar(d.svr, true);
+  if (d.sve) return ir('c-' + d.sve); if (d.svd) return ir('d-' + d.svd);
+});
+$('#sv-box')?.addEventListener('change', e => { if (e.target.id === 'sv-nueva' && e.target.value) svEditar(e.target.value); });
+
 /* =================== 🩺 SALUD: análisis médicos leídos con criterio de atleta =================== */
 // Cada análisis es un documento tipo 'analisis' (solo números, sin nombre ni carnet). Los ciclos/protocolos son tipo 'protocolo'.
 const SISTEMAS = { sangre: '🩸 Sangre', higado: '🧪 Hígado', rinon: '💧 Riñón', lipidos: '❤️ Corazón y grasas', azucar: '🍬 Azúcar y metabolismo', hormonas: '⚡ Hormonas', tiroides: '🦋 Tiroides', minerales: '🧂 Minerales y vitaminas', musculo: '💪 Músculo e inflamación' };
@@ -7755,7 +7919,7 @@ $('#pro-box').addEventListener('change', e => {
   if (t.dataset.k) renderPro();   // al salir de la casilla: recalcula el análisis
 });
 /* =================== NAVEGACIÓN =================== */
-const VISTAS = ['negocio', 'pro', 'archivos', 'suplementos', 'clientes', 'evaluacion', 'aprende', 'cliente', 'dietas', 'dieta', 'rutinas', 'rutina', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'];
+const VISTAS = ['servicios', 'negocio', 'pro', 'archivos', 'suplementos', 'clientes', 'evaluacion', 'aprende', 'cliente', 'dietas', 'dieta', 'rutinas', 'rutina', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'];
 let VISTA = '';
 function ir(h) { if (location.hash === '#' + h) ruta(); else location.hash = h; }
 function ruta() {
@@ -7770,7 +7934,7 @@ function ruta() {
   const navv = { cliente: 'clientes', dieta: 'dietas', rutina: 'rutinas' }[v] || v;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
   $$('#atajos a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
-  $('#mas').classList.toggle('on', ['archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
+  $('#mas').classList.toggle('on', ['servicios', 'archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
   if (v !== 'dieta') ED = null;
   if (v !== 'rutina') RT = null;
   pintar(true); aplicarTitulos();
@@ -7790,6 +7954,7 @@ function pintar(full) {
   if (VISTA === 'suplementos') renderSuplementos();
   if (VISTA === 'pro' && (full || !$('#v-pro').contains(document.activeElement))) renderPro();
   if (VISTA === 'negocio') renderNegocio();
+  if (VISTA === 'servicios') renderServicios();
   if (VISTA === 'dieta' && ED && !S.dietas[ED.id] && MODO !== 'cargando') { /* se borró en otro dispositivo */ }
 }
 addEventListener('hashchange', ruta);
@@ -7829,5 +7994,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }

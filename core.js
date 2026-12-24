@@ -444,15 +444,18 @@
       const md = a.match(/^d[ií]a\s*(.+)$/i);
       if (md && !resto.length) { if (dia && dia._auto) { dia.nombre = 'Día ' + md[1].trim(); delete dia._auto; } else nuevoDia('Día ' + md[1].trim()); continue; }
       if (!dia) nuevoDia('Día 1', true);
-      const series = colS.map(j => f[j]).filter(v => v != null && String(v).trim() !== '').map(v => String(v).trim());
-      const pesos = colS.map(j => f[j + 1]).filter(v => v != null && String(v).trim() !== '' && !isNaN(+v)).map(String);
-      const extra = [f[1], f[2]].filter(v => v != null && String(v).trim() !== '').map(v => String(v).trim());
-      const notaSuelta = colS.map(j => f[j]).find(v => v != null && isNaN(+v));
-      if (series.length && series.every(s => !isNaN(+s))) {
-        dia.items.push({ tipo: 'ej', nombre: a.replace(/^\d+\s*\.\s*/, ''), detalle: extra.join(' · '), series, pesos });
+      const vacio = v => v == null || String(v).trim() === '';
+      // aclaraciones escritas en cualquier celda de series/pesos o al final de la fila: «(se puede aumentar peso)», «biserie con…»
+      const textos = f.slice(3).filter(v => !vacio(v) && isNaN(+String(v).replace(',', '.'))).map(v => String(v).trim());
+      const series = colS.map(j => f[j]).filter(v => !vacio(v) && !isNaN(+String(v).replace(',', '.'))).map(v => String(v).trim());
+      const pesos = colS.map(j => f[j + 1]).filter(v => !vacio(v) && !isNaN(+String(v).replace(',', '.'))).map(String);
+      const extra = [f[1], f[2]].filter(v => !vacio(v)).map(v => String(v).trim());
+      const notaSuelta = textos[0];
+      if (series.length) {
+        dia.items.push({ tipo: 'ej', nombre: a.replace(/^\d+\s*\.\s*/, ''), detalle: extra.join(' · '), series, pesos, ...(textos.length ? { indic: [...new Set(textos)].join(' · ') } : {}) });
       } else if (/^\d+\s*\./.test(a) || extra.length || notaSuelta) {
         // ejercicio de circuito o con indicación escrita
-        const nota = [notaSuelta, ...colS.map(j => f[j]).filter(v => v != null && isNaN(+v) && v !== notaSuelta)].filter(Boolean).join(' ');
+        const nota = [...new Set(textos)].join(' · ');
         dia.items.push({ tipo: 'ej', nombre: a.replace(/^\d+\s*\.\s*/, ''), detalle: extra.join(' · '), series: [], indic: nota ? String(nota).trim() : '' });
       } else if (a.length > 28 || /min|tiempo|timpo|estiramiento|realizar/i.test(a)) {
         dia.items.push({ tipo: /caminata|caminadora|trotadora|eliptica|bicicleta|cardio/i.test(a) ? 'cardio' : 'nota', nombre: a });
