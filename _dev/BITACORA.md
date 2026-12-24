@@ -221,3 +221,10 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - ✅ Revisar dieta: semáforo de proteína/carbos/grasa contra el rango del deporte o etapa (elige solo según la clienta) + IA que explica y propone órdenes para «Dictar cambios».
 - 📖 Estudio: dato del día con pregunta.
 - Selector de clienta dentro del Boletín.
+
+## 2026-12-24 · 🤝 Tus servicios + aclaraciones de rutina (pedido de Rodrigo)
+- ☰ Más → 🤝 Tus servicios: plan por clienta (servicio, días, inicio/fin, clases, precio, forma de pago, regla de permisos), calendario Hoy/Semana con ✅ asistió · 🔄 permiso (reprograma; respeta horas de aviso y máximo de permisos) · ❌ faltó (cuenta).
+- Cobros con tacto: avisos (le quedan 2 clases, segunda mitad, pendiente, venció sin renovar, 2 faltas seguidas) y mensajes que abren con su avance; si ya se le escribió hace menos de 7 días sugiere decirlo en persona. Nada se envía solo.
+- Pago → comprobante con el logo (imagen) + mensaje de gracias. Resumen del mes: cobrado, por cobrar, clases, promedio por clase, por servicio y asistencia. Botón para ocultar montos. Avisos también en Inicio.
+- Datos: c.serv = {planes, asist, reprog, rec}; los pagos van en c.pagos con plan:id (Negocio sigue funcionando).
+- Rutinas en Excel: las aclaraciones escritas en celdas de series/pesos («se puede aumentar peso», «biserie…») ya no se pierden: van a «indic» y salen en las observaciones.
