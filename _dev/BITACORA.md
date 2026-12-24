@@ -228,3 +228,6 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - Pago → comprobante con el logo (imagen) + mensaje de gracias. Resumen del mes: cobrado, por cobrar, clases, promedio por clase, por servicio y asistencia. Botón para ocultar montos. Avisos también en Inicio.
 - Datos: c.serv = {planes, asist, reprog, rec}; los pagos van en c.pagos con plan:id (Negocio sigue funcionando).
 - Rutinas en Excel: las aclaraciones escritas en celdas de series/pesos («se puede aumentar peso», «biserie…») ya no se pierden: van a «indic» y salen en las observaciones.
+
+## 2026-12-24 · Figuras de ejercicios: ya no confunde «sentada» con «sentadilla»
+- puntajeFig: el movimiento principal (1.ª palabra del ejercicio) debe estar en la figura; las palabras de equipo (sentada, mancuerna…) no cuentan como ejercicio; si la figura y el ejercicio nombran partes del cuerpo distintas (bíceps ≠ femoral) se descarta. Sinónimos de errores de tipeo: bicps, biseps, triseps…
