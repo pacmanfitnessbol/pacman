@@ -1,0 +1,32 @@
+const { _electron: electron } = require('playwright');
+// ✏ Detalles finales: avisa lo incoherente (pollo 300 g en la sopa y 60 g en el almuerzo), corriges la línea y recalcula
+(async () => {
+  const app = await electron.launch({ args: ['--no-sandbox', '.'], cwd: __dirname, env: { ...process.env, PACMAN_SITIO: 'http://localhost:1/' } });
+  const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(String(e))); await w.waitForTimeout(3000);
+  await w.setViewportSize({ width: 412, height: 900 });
+  await w.evaluate(async () => { const P = __p, F = P.alimentos(), f = id => F.find(x => x.id === id);
+    await P.put('clientes', { id: 'dfcli', nombre: 'Clienta Detalles', sexo: 'M', fnac: '1990-01-01', objetivo: 'mantener', factor: 1.4, protKg: 1.6, grasaKcal: 25, comidas: 5, formula: 'iom' });
+    await P.put('evals', { id: 'dfe', cid: 'dfcli', fecha: '2026-12-20', peso: 60, est: 1.6, grasa: 28 });
+    const it = (id, g, t) => ({ ...P.nuevoItem(f(id), g, 'g'), texto: t, calc: 1 });
+    await P.put('dietas', { id: 'dfd', cid: 'dfcli', titulo: 'Dieta detalles', fecha: '2026-12-20', talCual: 1, dias: [{ nombre: 'Lunes a sábado', comidas: [{ nombre: 'Desayuno', items: [it('b283', 110, '2 huevos duros')] }, { nombre: 'Almuerzo', items: [it('bcl01', 60, 'Pollo a la plancha 60 gr'), it('b001', 100, 'Arroz blanco 100 gr')] }, { nombre: 'Cena', items: [it('bcl01', 300, 'Sopa de verduras con pollo 300 gr')] }] }], mod: new Date().toISOString() });
+    P.ir('d-dfd'); });
+  await w.waitForTimeout(1500);
+  await w.evaluate(() => { const b = [...document.querySelectorAll('[data-pacc="det"]')][0]; if (b) b.click(); else detallesFinales(); }).catch(() => {});
+  await w.waitForTimeout(400);
+  if (!(await w.$('#df-box'))) await w.evaluate(() => { PER.cambios = 'x'; renderPerillas(); document.querySelector('[data-pacc="det"]').click(); }).catch(() => {});
+  await w.waitForTimeout(400);
+  const a = await w.evaluate(() => document.querySelector('#df-box')?.innerText || '');
+  const k0 = await w.evaluate(() => Math.round(__p.ED.dias[0].comidas[0].items[0] ? 0 : 0));
+  await w.evaluate(() => { const i = document.querySelector('[data-df="0|1|0"]'); i.value = 'Pollo a la plancha 150 gr'; const j = document.querySelector('[data-df="0|2|0"]'); j.value = 'Sopa de verduras con pollo 150 gr'; document.querySelector('#df-calc').click(); }); await w.waitForTimeout(600);
+  const b = await w.evaluate(() => ({ txt: document.querySelector('#df-box').innerText, g: __p.ED.dias[0].comidas[1].items[0].g, t: __p.ED.dias[0].comidas[1].items[0].texto }));
+  const ch = await w.evaluate(() => ({ n: document.querySelectorAll('[data-dfop]').length, swap: [...document.querySelectorAll('[data-dfop]')].some(b => /⇄/.test(b.textContent)), k0: __p.ED.dias[0].comidas[0].items[0].texto }));
+  await w.evaluate(() => { const b = [...document.querySelectorAll('[data-dfop^="0|0|0|"]')].find(x => /solo claras/.test(x.textContent)); b && b.click(); }); await w.waitForTimeout(600);
+  const hv = await w.evaluate(() => __p.ED.dias[0].comidas[0].items[0].texto);
+  console.log('chips', JSON.stringify(ch), '->', hv);
+  if (!ch.n || !ch.swap || !/claras/.test(hv)) errs.push('las opciones rápidas no funcionan');
+  const box = await w.$('#modal-box') || await w.$('#df-box'); if (box) await box.screenshot({ path: '/home/claude/canva/detalles.png' }).catch(() => {});
+  console.log('antes:', /300 g en Cena y solo 60 g/.test(a), '| despues:', b.g, b.t, /No veo cantidades raras/.test(b.txt));
+  if (!/300 g en Cena y solo 60 g/.test(a)) errs.push('no avisó la incoherencia');
+  if (b.g !== 150 || !/No veo cantidades raras/.test(b.txt)) errs.push('no recalculó la línea corregida');
+  console.log('ERRS', errs); await app.close();
+})().catch(e => { console.error('FALLO', e.message.split('\n')[0]); process.exit(1); });

@@ -1,0 +1,216 @@
+# Bitácora de Pacman
+
+## 2026-12-22 · v1797948274 (punto de partida del trabajo automático)
+Funciones al día de hoy:
+- Evaluaciones, dietas (con clonación de Word/PDF), rutinas en libro y en una sola foto, e informe de progreso.
+- Negocio y cobros, lista de compras y cambios de comida.
+- Atletas Pro: entrenamiento con máquinas en kg/lb, supercompensación, ciclo menstrual, collage de comidas, peak week, poses y fotos.
+- Salud: análisis leídos en el equipo, semáforo con criterio de atleta, ciclos/productos, revisión con IA, informe de salud e informe general (coach completo / atleta resumido).
+- Información: primeros auxilios y estiramientos con enlaces a YouTube.
+- IA de Google (gratis) y Claude opcional (de pago, con la clave de Rodrigo).
+
+Ideas pendientes (las aprueba Rodrigo):
+- Enlace propio para cada clienta: requiere cambiar la seguridad de Firebase con Rodrigo.
+- Figuras de ejercicios que faltan (peso muerto, abdominal bajo, más figuras de hombre): las sube Rodrigo.
+
+<<<<<<< Updated upstream
+## 2026-12-23 · v1798042560 (revisión diaria automática)
+Revisado:
+- `node --check` de todos los .js de _dev/src: sin errores.
+- Pruebas sobre la versión sin cambios: todo OK salvo `test-uf`, que buscaba un Excel de una clienta que no existe en la nube.
+- Código: cálculos de core.js, gráficos con datos vacíos (ya protegidos), textos en inglés (no hay), capturas a 412 px.
+- version.json publicado: no se pudo abrir desde la nube (el sitio no está en la lista de sitios permitidos); se comprobó en el repo que origin/main tiene v1798042560.
+
+Arreglado:
+- core.js `navy`: si cuello ≥ cintura + glúteo (mujer, dato mal anotado) daba % graso «NaN»; ahora no calcula.
+- core.js `cantidad`: usaba su propio plural («2 porciónes»); ahora usa `plural` («2 porciones», «0,5 taza»).
+- tests/test-uf.js: si falta el Excel, arma una rutina de prueba inventada (sin datos de clientas) y prueba la foto única.
+
+Novedades:
+- Meta-análisis (Frontiers in Nutrition, oct-2026): proteína + pesas suma algo más de fuerza (≈+2,6 kg banca, ≈+7,4 kg sentadilla) que pesas solas, sobre todo si la proteína diaria era baja.
+- JISSN (sep-2026): creatina en adultos de 45-65 años aumentó masa magra y fuerza; más aún con ejercicio.
+
+Ideas pendientes (las aprueba Rodrigo):
+- En el celular, los campos de fecha salen según el idioma del equipo (en las pruebas «mm/dd/yyyy»); revisar en su celular si se ven bien.
+- Aviso al anotar medidas imposibles (ej. cuello mayor que la cintura) antes de guardar la evaluación.
+- Recordatorio en Pacman de revisar la proteína diaria de la clienta cuando no sube su fuerza.
+
+## 2026-12-23 (tarde) · v1798072949 y v1798073293 (pedidos de Rodrigo en vivo)
+- Diagnóstico de «Clonar tal cual» con una dieta real (no se guardó en el repo): junta dos menús en un día, cuenta el agua del licuado como proteína, «sin azúcar» como azúcar, suma las dos opciones de «o», recetas en cuadros de texto como comida, porciones sin gramos en 0. Plan aprobado por partes (ver abajo).
+- v1798072949 · Dietas: botón «📤 Enviar tal cual» al subir una dieta: envía el mismo archivo sin cambios y lo guarda en el historial de la clienta (tipo 'dieta' en documentos). Prueba test-envtal.
+- v1798073293 · Evaluación: al cargar foto/archivo ya no hace falta elegir la clienta antes. Pacman lee en el equipo «Nombre:», nacimiento, Mujer/Varón y días de entreno; elige a la clienta, avisa si tienes abierta a otra, o la crea con esos datos. Una sola evaluación se llena en el formulario con su fecha (antes abría la importación si la fecha no era hoy). Arreglado: «Pecho 94.2/97» se confundía con una fecha al cortar el texto. Prueba test-evfoto.
+- Nota: el nombre se lee con el lector del equipo (Tesseract), nunca se pide a la IA.
+
+Plan pendiente (aprobado, por partes):
+1. Cálculos bien hechos al clonar (dos menús, licuados, «sin», «o», plancha, recetas con porciones, porciones sin gramos con supuestos visibles).
+2. Perillas finas de kcal/proteína/carbos/grasa con ajuste inteligente (huevos enteros, carne de 10 en 10, recetas por porciones, candado) y botón Reevaluar.
+3. Revisión final antes de enviar: recetas en tarjetas aparte, fotos correctas por comida numerada.
+4. «Cómo le fue» al guardar nueva evaluación (semáforo según objetivo + fotos).
+5. «Nueva dieta según su evaluación» a partir de la última dieta.
+Falta que Rodrigo diga qué días es el segundo menú de su dieta y qué pasa el domingo.
+
+## 2026-12-23 (noche) · v1798074409
+- Clonar tal cual con cálculos reales (funciones cl* antes de clonarTalCual): separa ingredientes de licuados y «a + b», cuenta solo la primera opción de «x o y» (y la línea que sigue a un «ó» final), agua/café/té/estevia/cápsulas = 0, porciones típicas cuando faltan gramos (anotadas con «≈» en Para revisar), tazas por alimento (avena 80 g, kéfir 240 g), fracciones y rangos (1/4, 30 a 40 g), plancha ≠ frito.
+- Recetas del documento (también en cuadros de texto, sin duplicar): se calculan entera y por porción («sale entre 6 a 8» → 7) y se unen con su comida («waffle de verdura» ↔ «Panqueque de verduras»). Se guardan en dieta.recetas y en notas.
+- Si el menú vuelve a empezar (otro «Desayuno»), crea el día «Otros días».
+- Dieta de prueba real: pierna 2.603 kcal (P 236, CH 271, G 69), otros días 1.836 kcal. Antes daba 8.958 kcal en un solo día.
+- Nuevos alimentos de referencia (bcl01-05): pechuga de pollo a la plancha (USDA), bife magro, kéfir, sopa de verduras, flor de jamaica. Ojo: en la tabla, «Pechuga cocida de pollo» (b224) tiene solo 18,9 g de proteína/100 g; habría que revisarla con Rodrigo.
+- Editor: tarjeta «📊 Resumen de la dieta» (meta según la evaluación, cada día con g y %, kcal por comida, recetas por porción).
+- IA interna: IA_ROL nuevo (equipo nutricionista + médico + entrenador, transparente con supuestos, sin dosis), perfilAnonimo con edad correcta (fnac), meta de macros, alertas del último análisis y altura de La Paz; la revisión de dieta recibe los totales reales de cada menú, las recetas y los supuestos.
+- Prueba nueva: test-dcalc (dieta inventada en labtest/dieta-calculo.docx).
+Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), «Cómo le fue», «Nueva dieta según su evaluación», Salud con 3 asesores + chat, panel de chat con la IA en la dieta, fondo tipo «cuaderno» para la dieta clonada (esperando el modelo de Rodrigo).
+
+## 2026-12-23 (noche, 2) · v1798074880
+- Dieta clonada (talCual): fondo de hoja cuadriculada (CSS, sin imagen) y letra de cuaderno «Patrick Hand» (OFL, lib/fonts) en azul tinta, nombres de comida en rojo. Botones con letra normal.
+- Editor: los alimentos calculados ya no dicen «ya no está en la base»: muestran «📖 receta», «🧮 ingredientes», «sin calorías» u «otra opción».
+- Documento: suma igual que el editor (items calc=1 usan itemN; recetas, compuestos y «sin calorías» con sus valores). sacarRecetas ya no toma un alimento con fid como título de receta.
+- Prot/CH/Grasa/Kcal por día: ahora siempre activado por defecto (verCalDef = true); se puede quitar en cada dieta.
+
+## 2026-12-23 (noche, 3) · perillas
+- 🎚 Perillas en el editor (#ed-perillas, arriba de las barras): Calorías, Proteína, Carbos y Grasa contra la meta de su evaluación (metaClienta) o las kcal objetivo. Deslizar o − / + mueve solo el grupo de ese macro (por el macro que más kcal da; proteína si ≥30 %); Calorías mueve carbos + grasa.
+- Redondeo realista (redondeoListo): huevos/panes/frutas/tajadas enteros, carnes y cereales de 10 en 10 g (carnes 60-250 g), recetas por porciones (uds). Cada alimento queda entre la mitad y el doble de su cantidad original (gOrig). Verduras, suplementos, compuestos y 🔒 no se mueven.
+- «🎯 Llevar todo a su meta» (proteína → grasa → calorías, 3 vueltas); si no llega, avisa cuánto falta o sobra y qué hacer. «Así cambió», ↩ Deshacer (20 pasos), 🔄 Reevaluar, modo «Todos los menús». Candado 🔒/🔓 en cada alimento.
+- Prueba: test-perillas.
+
+## 2026-12-23 (noche, 4) · v1798077678 · arreglo de perillas
+- Problema que vio Rodrigo en su celular: al mover una perilla volvía a su lugar y decía «Nada cambió». Causa: con cambios chicos, el reparto proporcional + redondeo (½ cuchara, 10 g, huevo entero) devolvía cada alimento a su cantidad.
+- Arreglo: ajustarMacro = reparto proporcional solo para cambios grandes + afinado paso a paso (pasoItem: en cada vuelta mueve el alimento que más acerca al objetivo, hasta 60 pasos, dentro de la mitad y el doble y la carne ≥ 60 g). Los items de receta clonados antes sin «uds» toman las porciones del texto.
+- test-perillas ahora prueba también el botón − (−50 kcal baja de verdad) y mover la perilla de carbos.
+
+## 2026-12-23 (noche, 5) · v1798078341 aprox. · perillas en el celular
+- Rodrigo seguía viendo que la perilla «vuelve a su lugar». Probado con Chromium emulando un Pixel 7 y arrastre táctil real (CDP): la perilla se mostraba en lo que la dieta alcanzaba, no donde la soltaba.
+- Ahora: la perilla se queda donde la sueltas (PER.pedido) y, si la dieta no puede llegar, abajo dice «Pediste X · la dieta quedó en Y» y qué hacer. Zona táctil de 32 px (antes 4 px), touch-action:none, botón de 24 px.
+- Calorías hacia abajo: si sobra proteína, también la baja, pero nunca por debajo de su meta.
+- Script de prueba táctil (fuera de probar.sh): scratchpad touch.js con http.server sobre /tmp/pacman-web.
+
+## 2026-12-23 (noche, 6) · v1798078802 aprox. · revisar el ajuste con el formato del Word
+- Al ajustar con perillas, el texto de cada línea cambia con la cantidad nueva (textoAjustado + concordar: «2 huevos duros» → «1 huevo duro», «Arroz blanco 100 gr» → «200 gr», recetas por porciones). Se guarda texto0.
+- Botón «👀 Revisa ahora con el ajuste» (y se abre solo tras «🎯 Llevar todo a su meta»): vista con el formato del Word de Rodrigo (líneas, logo del Word, NOMBRE/INICIO, REGIMEN NUTRICIONAL, objetivo en rojo, COMIDA n, «- », recetas), lo ajustado en amarillo. «✅ Aplicar y enviar por WhatsApp» guarda y abre la vista previa de Pacman con Enviar. «✏ Modificar todo»: texto completo editable, se vuelve a clonar y recalcular.
+- Al clonar se guardan cabecera (líneas de título/objetivo) y logo (primera imagen del Word, 240 px).
+- Se quitó el fondo de cuaderno (Rodrigo prefiere el formato de su Word).
+- Prueba: test-ajuste.
+
+## 2026-12-23 (noche, 7) · v1798080318 · Evaluación con «Su plan»
+- Atajos grandes bajo «Pacman» (#atajos): 📋 Evaluación · 🥗 Dietas · 💪 Rutinas (se marca el activo).
+- Evaluación (#er-res): tarjeta con peso, % graso, masa magra, metabolismo basal, TDEE y agua; «🔎 Revisa antes de guardar» (revisarMedidas: % graso medido vs perímetros >6 puntos, cintura > abdomen, pecho/bíceps al revés, muñeca ≥ antebrazo, BMI raro, saltos de peso o estatura).
+- «🎚 Su plan»: perillas de actividad (factor 1-2), objetivo (ajuste −25 a +20 %), proteína (1,2-2,6 g/kg) y grasa (20-35 %), «🎯 Necesita al día» en vivo, ✅ Guardar plan (se guarda en la clienta: factor, ajuste, protKg, grasaKcal, objetivo) → lo usan metaClienta, perillas de la dieta, IA (perfilAnonimo) e informes. Chip con su dieta (sobran/faltan) y «🥗 Ajustar su dieta a este plan».
+- La tabla vieja de cálculos quedó dentro de «Ver todos los cálculos».
+- Prueba: test-plan.
+- Pendiente de respuesta de Rodrigo: ¿quitar «⚖️ Ajustar cantidades a las kcal objetivo» y las barritas viejas de la dieta?
+- (mismo día) Las «Kcal objetivo por día» de cada dieta ahora siguen el plan de la clienta (metaClienta) salvo que Rodrigo las escriba a mano (ED.kcalManual). Antes quedaba guardado el número del día en que se creó la dieta y las barritas no se enteraban de los cambios del plan.
+
+## 2026-12-23 (noche, 8) · todo conectado
+- 🩺 Dieta según su último análisis (LAB_DIETA + saludDeDieta): tarjeta en el editor con cada valor fuera de rango (glóbulos rojos/hemoglobina altos, hierro bajo, glucosa, colesterol, ácido úrico, hígado, creatinina, potasio, sodio, vit D, B12), consejo sin productos ni dosis, alimentos de la dieta que chocan y cambio sugerido. Botón «📌 Poner Esta temporada en su dieta» (va a las indicaciones; se actualiza o se quita).
+- 📈 Cómo le fue: al guardar una evaluación con otra anterior, semáforo según objetivo (peso, % graso, magra, cintura, abdomen, glúteo, cuádriceps, brazo), fotos antes/ahora si hay sesiones con la misma pose, conclusión y botón «🔁 Nueva dieta según esta evaluación».
+- 🔁 nuevaDietaSegun: copia su última dieta, la ajusta sola a su meta (🎯) y abre «👀 Revisa ahora con el ajuste».
+- 👥 Salud: el análisis con IA se muestra como 🩺 Médico / 🏋 Entrenador / 🤝 Asesor / 💬 Para ella con ☑; lo marcado se guarda en an.envio y el informe de la clienta lleva solo eso (elegidos()).
+- 💬 chatIA: conversación con la IA en la dieta (botón en las perillas; respuestas → «➕ Agregar a sus indicaciones») y en el análisis (→ «➕ Agregar a su informe», pasa por limpiarAtleta). Contexto anónimo con totales reales, meta y análisis. Se guarda el historial (ED.chat, an.chat).
+- Prueba: test-conexion.
+- Pendiente: Atletas Pro (kcal de sesiones) aún no usa «Su plan»; quitar «⚖️ Ajustar cantidades…» y las barritas viejas espera respuesta.
+
+## 2026-12-23 (noche, 9) · lo que vio Rodrigo al enviar
+- El segundo menú sin nombre ahora toma los días que faltan del primero (diasQueFaltan: «Lunes Miércoles y Viernes» → «Martes, Jueves y Sábado»; entiende rangos «Lunes a jueves»). Las dietas ya clonadas con «Otros días» se corrigen solas al abrirlas.
+- Perillas: por defecto ajustan TODOS los menús (antes solo el que estaba abierto); se puede elegir un solo menú.
+- Recetas: peso total y por porción (gTot, gPorcion; ej. panqueque ≈395 g → 7 waffles de ≈56 g y 96 kcal c/u), en «Para revisar», en el resumen y para la IA. «150 g de waffle» se calcula con el peso por porción.
+- «🔓 Permitir cambios grandes»: cada alimento de la quinta parte al triple (carne desde 40 g). Con la dieta de prueba, 🎯 llegó a 2.074 kcal en vez de 1.823 (meta 2.298).
+
+## 2026-12-23 (noche, 10) · Detalles finales
+- «✏ Detalles finales (lo ajusto yo)»: después de ajustar (en la tarjeta de perillas y en «👀 Revisa ahora»). Cada línea de cada menú en un cuadro editable con sus kcal y los totales de cada menú contra la meta. «🔄 Volver a calcular calorías» recalcula solo las líneas cambiadas (clLinea, mantiene 🔒; línea vacía = se quita). «✅ Listo: revisar y enviar» → «👀 Revisa ahora» → Aplicar y enviar.
+- avisosCoherencia: mismo alimento (pollo, res, carne molida, pescado, arroz) con 2,5 veces más en una comida que en otra del mismo menú, carne > 250 g o < 50 g por comida. Sale en Detalles finales y en «Revisa ahora».
+- Prueba: test-detalles.
+
+## 2026-12-23 (noche, 11) · Boletín y avisos del plan
+- 📚 Boletín informativo (botón en la dieta, junto a «Revisar con IA»): pestañas 🏅 Por deporte (fisicoculturismo volumen/definición, boxeo/kick/MMA, karate/taekwondo/judo, CrossFit, fútbol/básquet/vóley, running/ciclismo, gimnasio salud, bajar grasa) con barras de rango de proteína y carbos (g/kg) y grasa (%), consejo y micronutrientes; «👤 Para ella» con sus gramos según su peso (definición por masa magra) y lo que da la dieta. 🍽 Tipos de dieta (equilibrada, alta proteína, keto, baja en carbos, mediterránea, ayuno 16/8, vegetariana, ciclado de carbos, aumento de masa) con barra de % y 👍/⚠. 💊 Vitaminas y minerales (hierro, vit D, calcio, sodio/potasio, magnesio, B12, omega 3, fibra) con alimentos bolivianos, sin dosis. Fuentes: ISSN 2017 (proteína; dietas), ACSM/AND/DC 2016, Helms 2014, revisiones de combate.
+- 🚦 avisosPlan en «Su plan»: zona verde en cada perilla y 🟢/🟡/🔴 debajo (proteína baja/alta, riñón en el análisis, calorías bajo el basal, déficit >20 %, ritmo >1 %/semana, superávit >15 %, grasa <20 % o <0,5 g/kg, actividad vs días de entreno, carbos <3 g/kg). Guardar con 🔴 pide confirmación. La IA recibe los avisos (perfilAnonimo).
+- Prueba: test-boletin.
+
+## 2026-12-24 · arreglo «½ porción de ½ porción…»
+- Error que vio Rodrigo en «Revisa ahora»: «1 porción de ½ porción de … tajada de palata». Causa: textoAjustado no reconocía «½» como número y, en cada ajuste, anteponía otra «porción de». Ahora: entiende ½ ¼ ¾ y «1 ½», y siempre reescribe desde el texto original (texto0) con la cantidad original (gOrig), así no se acumula. Las dietas ya dañadas se reparan solas al abrirlas. Al «Aplicar» se borran texto0 y gOrig (lo aplicado pasa a ser el nuevo original).
+- Quitados de la vista: botón «⚖️ Ajustar cantidades a las kcal objetivo» y barritas viejas (solo salen si no hay meta; el costo sigue).
+- Atletas Pro: muestra «🎯 Su plan» y cuánto se pasa o le falta a su dieta.
+- test-conexion: borra evaluaciones viejas de la clienta de prueba (los datos de prueba quedan de un día para otro).
+
+## 2026-12-24 · opciones rápidas en Detalles finales
+- Debajo de cada línea, botoncitos según el alimento (opcionesItem): huevo (−1/+1 entero, solo claras, 1 entero + 2 claras…), claras, carnes y pescado (100/120/150/180 g, a la plancha), arroz/papa/camote/fideo/quinua (80/100/150/200 g, integral), leche (descremada/deslactosada), yogurt griego, pan (integral, 1/2 rebanadas), palta/aceite/frutos secos/fruta (½, 1, 2), recetas (1-4 porciones). Cada uno muestra la diferencia de kcal; al tocarlo cambia la línea y recalcula al instante.
+- ⇄ igual kcal (cambiosIgualKcal): proteínas (pollo, trucha, atún, res, carne molida) y carbos (arroz, papa, camote, quinua, fideo) con los gramos que dan las mismas calorías.
+- test-detalles prueba también «solo claras» y el ⇄.
+
+## 2026-12-24 · limpieza de la tabla de alimentos (pedido de Rodrigo: «usa lo real»)
+- No se borró nada: lo que confunde quedó OCULTO (no sale al buscar; las dietas viejas que lo usan siguen funcionando). Valores por 100 g según USDA FoodData Central y consistencia de macros (kcal ≈ 4P + 4CH + 9G). Cereales y fideos crudos de la Tabla Boliviana se dejaron: Pacman ya convierte crudo ↔ cocido.
+- Carnes en la dieta se toman cocidas (Ajustes: peso base cocido) y la ensalada cruda.
+- Detalle de cambios:
+  - b222 Pechuga de polllo: 213.0k P18.91 CH8.82 G11.31 → 165k P31 CH0 G3.6
+  - b223 Pechuga cocida de polllo.: 213.0k P18.91 CH8.82 G11.31 → 165k P31 CH0 G3.6
+  - b224 Pechuga cocida de .pollo: 213.0k P18.91 CH8.82 G11.31 → 165k P31 CH0 G3.6
+  - btF68 Pollo pechuga cocida: 213.0k P18.91 CH8.82 G11.31 → 165k P31 CH0 G3.6
+  - btF70 Pollo pierna cocida: 193.0k P20.22 CH4.4 G10.54 → 209k P26 CH0 G10.9
+  - b183 trucha 1 porcion: 247.0k P20.65 CH0.23 G18.18 → 168k P23.8 CH0 G7.4
+  - btE26 Trucha cocida: 247.0k P20.65 CH0.23 G18.18 → 168k P23.8 CH0 G7.4
+  - b208 riñon cocido: 87.0k P84.17 CH20.62 G1.04 → 157k P27 CH0 G4.7
+  - b238 jamon: 250.0k P23.58 CH33.0 G17.06 → 250k P23.6 CH0.4 G17.1
+  - b184 Atún (al agua)1/2 lata: 109.0k P25.0 CH0 G8.0 → 116k P25.5 CH0 G0.8
+  - b185 Atún (Van Camps)1 racion: 109.0k P25.0 CH0 G8.0 → 116k P25.5 CH0 G0.8
+  - b245 leche de soya 2 vaso: 80.3k P1.36 CH6.26 G1.1 → 54k P3.3 CH6.3 G1.8
+  - b263 Mate (manzanilla/anis etc (1 infusión): 59.48k P0.16 CH85.58 G0.47 → 1k P0 CH0.2 G0
+  - b264 Té Blanco (1 taza) 200 ml aprox.: 100.0k P5.0 CH20.0 G5.0 → 1k P0 CH0.2 G0
+  - b265 Té Rojo (1 taza) 200 ml aprox.: 150.0k P10.0 CH25.0 G5.0 → 1k P0 CH0.2 G0
+  - b266 Té Verde (1 taza) 200 ml aprox.: 100.0k P5.0 CH2.0 G0.5 → 1k P0 CH0.2 G0
+  - b268 café 1 taza con stevia: 261.0k P16.4 CH48.5 G0.2 → 2k P0.3 CH0 G0
+  - btH12 Café sin azúcar (infusión): 13.0k P0.2 CH2.7 G0.1 → 2k P0.3 CH0 G0
+  - b290 Miel ( 2 cucharillas): 305.0k P0 CH0 G0 → 304k P0.3 CH82.4 G0
+  - b014 harina integral: 322.0k P12.7 CH69.67 G58.28 → 340k P13.2 CH72 G2.5
+  - b395 Granola (corriente) Irupana: 347.0k P9.14 CH0 G0 → 450k P10 CH64 G16
+  - b396 Cereal Fitness(integral)Nestle: 356.0k P8.9 CH0 G2.4 → 370k P9 CH77 G2.5
+  - b398 Cereal Corn Flakes (Nestle): 370.0k P6.6 CH0 G2.0 → 357k P7.5 CH84 G0.4
+  - b399 dulce de leche(manjar)1 porcion: 300.0k P5.9 CH53.0 G80.0 → 315k P6.8 CH55 G7.4
+  - b425 Proteina 1/2medida: 377.2k P90.1 CH1.8 G15.9 → 380k P78 CH8 G5
+  - b426 Proteina 1 medida: 377.2k P90.1 CH1.8 G15.9 → 380k P78 CH8 G5
+  - b441 Barrita de Proteina: 317.0k P35.0 CH34.0 G16.0 → 360k P30 CH40 G10
+  - oculto b190 carne - pescado -pollo (a la plancha) (mezcla «carne - pescado - pollo» (confunde las búsquedas))
+  - oculto b219 carne (molida). Ó atun al agua (lata pequeña) («carne molida ó atún» (dos alimentos en uno))
+  - oculto btJ10 Huevo entero de tortuga de río (huevo de tortuga)
+  - ocultos 129 duplicados de la Tabla Boliviana (se deja el de tus porciones)  - trucha (b183, btE26): proteína 24 g para que Pacman la tome como cocida.
+
+## 2026-12-24 · Revisión diaria automática · v1798105318
+- Revisado: `node --check` de los 7 .js de _dev/src (todo bien); `probar.sh` antes de tocar nada: TODAS LAS PRUEBAS OK; recorrido de las 14 pantallas a 412 px sin datos: nada se sale del ancho y sin errores de JavaScript; botones del index.html: todos tienen acción; el sitio no se pudo abrir desde aquí (red bloqueada), pero el despliegue de GitHub Pages del commit 5231a7a salió «success» y version.json en main muestra 1798105318.
+- Arreglos:
+  1. Ordenar clientas/documentos por nombre (15+ listas) usa `porNombre`: ya no se rompe la pantalla si alguna clienta o máquina quedó sin nombre (antes `a.nombre.localeCompare` daba error), y ordena con reglas del español (ñ).
+  2. Aviso de WhatsApp «Ya toca tu evaluación»: no se rompe si la clienta ya no existe o no tiene nombre.
+  3. core.calcular: si el % graso calculado por pliegues o perímetros sale < 3 % o > 60 % (ej. cuello mayor que cintura+glúteo da −39 %), aparece el aviso «revisa los pliegues o perímetros anotados».
+- Novedades: JISSN 2026 (ejercicio de fuerza + aminoácidos esenciales en mujeres ≥65 años: más músculo y menos inflamación que cada cosa sola); Frontiers in Nutrition oct-2026 (meta-análisis 23 estudios: la proteína suma algo de fuerza, más si se reparte alrededor del entreno y antes de dormir); Examine nov-2026 (mujeres de mediana edad: subir proteína a 2-3 veces lo básico no mostró más músculo medible).
+- Ideas pendientes (para Rodrigo): mostrar en el informe el rango de proteína «suficiente» vs «de más»; recordatorio de proteína antes de dormir en atletas; que «Revisa antes de guardar» use también el aviso de % graso fuera de lo normal.
+
+## 2026-12-24 · Evaluación desde foto (pedido de Rodrigo) · v1798113640
+- Error: al subir una captura de WhatsApp («EVALUACIÓN EN BLANCO», Nombre, Fecha de nacimiento, medidas) no se llenaba la evaluación. Causa: «Fecha de nacimiento: 22/05/1972» se tomaba como fecha de la evaluación (lector sin IA → evaluación de 1972; con IA, una fecha vacía o de nacimiento hacía que se descartara todo → «No encontré evaluaciones»).
+- Arreglo: leerTextoEval salta líneas de nacimiento/edad; la IA recibe la orden de no usar la fecha de nacimiento; fechaEvalOk (año 2000 a mañana) descarta fechas imposibles; si no hay fecha de evaluación, las medidas se ponen en la evaluación abierta (fecha de hoy). También para .txt/.docx sin IA.
+- Comprobado con la captura real en el lector Tesseract (lee las 17 medidas). Prueba nueva en test-evfoto (labtest/eval-nacimiento.txt, datos ficticios).
+- Pendiente: la foto completa (con el nombre) se manda a la IA cuando está configurada; proponer leer primero con el lector del equipo y mandar a la IA solo el texto sin nombre.
+
+## 2026-12-24 · Orden de columnas en la evaluación (pedido de Rodrigo) · v1798116002
+- Imagen de evaluación (htmlEvalElegante), PDF de la evaluación (#er-pdf) e informe del día (docEvalDia): columnas ahora Medida · Antes · Hoy · Cambio (antes era Hoy · Antes).
+- Se vieron medidas con posibles errores de tipeo en la evaluación anterior de una clienta (avisado a Rodrigo en el chat, no aquí). No se tocaron. Idea: avisar al guardar cuando una medida salta mucho o no tiene sentido.
+
+## 2026-12-24 · Boletín informativo también en Evaluación (pedido de Rodrigo) · v1798118177
+- Rodrigo lo buscaba en Evaluación. Botón «📚 Boletín informativo» (#er-bol) junto a «Informe de avance»: abre boletin(ER.cid) con los gramos de proteína/carbos/grasa calculados para la clienta abierta (su última evaluación guardada). En Dietas sigue igual. test-boletin lo prueba.
+
+## 2026-12-24 · Boletín: todos los deportes (pedido de Rodrigo) · v1798118902
+- BOL_DEPORTES pasó de 9 a 33 deportes en 5 grupos (Fuerza y físico, Combate, Equipo, Raqueta, Resistencia, Salud): culturismo volumen/definición, bikini/wellness, powerlifting, halterofilia, CrossFit, gimnasia/calistenia, velocidad/saltos, lanzamientos, boxeo, kick/muay thai, MMA, judo/lucha/jiu-jitsu, karate/taekwondo, fútbol, futsal, básquet, vóley, rugby, handball/hockey, tenis/pádel, tenis de mesa/bádminton, running 5-10 km, maratón/trail, ciclismo, natación, triatlón, remo/canotaje, andinismo en altura, gimnasio salud, baile/zumba, bajar grasa, adultos mayores. Cada uno: proteína y carbos (g/kg), grasa (% kcal), consejo, micronutrientes; sin productos ni dosis.
+- 🔎 Buscador de deporte en «Por deporte» y pestaña nueva «📋 Tabla de todos» (con los gramos de la clienta abierta debajo de cada deporte; cabe en 412 px).
+- Fuentes nuevas: Slater y Phillips 2011, Stellingwerff 2011, UEFA 2021, Ranchordas 2013 (tenis), Shaw 2014 (natación), andinismo 2023; rangos de carbos ACSM 2016 según horas de entreno.
+=======
+## 2026-12-22 · Informe final (pedido por Rodrigo)
+- 🩺 Salud: un solo botón «📘 Informe final» (se quitaron «Informe de salud» y «Rehacer»). Elige Coach (técnico) o Atleta (la MISMA información explicada simple: cada valor con qué significa, causas, plan, controles y glosario). Casilla opcional «Mostrar nombres de productos» (apagada por defecto).
+- PDF: arreglado el corte del lado derecho (jsPDF giraba las hojas más anchas que altas) y hojas de alto uniforme.
+- Análisis: rangos del laboratorio por sexo («M: … F: …»), dígitos partidos, «Límites/Bajo/Elevado/Menor a», recuentos en mil/mill.
+- Cambios sugeridos: «🩺 Ajuste según análisis» en Dietas y en el informe → la IA propone órdenes sobre la última dieta, Rodrigo las revisa y se crea la dieta nueva con motivos y notas. «Enfoque de entreno» se guarda en la ficha y se ve en Atletas Pro.
+- Reglas: nunca dosis ni cambios de productos; nada se envía sin revisión de Rodrigo. No subir análisis reales al repositorio.
+>>>>>>> Stashed changes
+
+## 2026-12-24 · Informe de avance más profesional (pedido de Rodrigo)
+- htmlInformeAvance: nuevo diseño con el estilo de los informes de Pacman (verde oscuro y dorado, logo de Rodrigo, Montserrat): cifras destacadas, resumen, tabla Antes · Hoy · Cambio con estado, y gráficos con área y grilla. Sin emojis de caricatura.
+- Datos sensibles: plantilla de Word sin nombre de clienta; pruebas y bitácora sin nombres reales (el repositorio es público).
+
+## 2026-12-24 · Informe de avance completo con diagnóstico IA (pedido de Rodrigo)
+- Todas las medidas que tenga la clienta (peso, % graso, masa magra, muscular, visceral, cuello, hombro, pecho, cintura, abdomen, glúteo, isquios, cuádriceps, pantorrilla, bíceps, bíceps forzado, antebrazo, muñeca, IMC), cada una con su primera y última medición.
+- Fotos antes/ahora: por pose elige la más nítida entre las primeras y las últimas sesiones (mejorarFoto: solo luz y nitidez).
+- 🤖 Diagnóstico general (avanceDiagnostico): la IA lee todas las medidas y su ritmo con datos anónimos → titular, diagnóstico, logros, a mejorar, alimentación, entrenamiento, hábitos y próxima meta. Se guarda en el equipo (localStorage) hasta que haya datos nuevos; botón 🔄 para rehacerlo.

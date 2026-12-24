@@ -1,0 +1,22 @@
+EVALUACIÓN
+Nombre: laura pruebita
+15/05/1986
+Mujer
+Días de entreno 3 días
+Fecha: 21/12/2026
+Estatura: 161.5
+Peso: 61.4
+% graso: 32.8
+BMI: 23.5
+Cuello: 31
+Pecho: 94.2/97
+Hombro: 99.5
+Cintura: 74.6
+Abdomen: 83.8
+Glúteo: 96.7
+Isquiotibiales: 53.5
+Cuádriceps: 50.3
+Pantorrilla: 31.7
+Biceps: 28/29
+Antebrazo: 21.7
+Muñeca: 14.3

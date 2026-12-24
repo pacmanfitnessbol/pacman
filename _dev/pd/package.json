@@ -1,0 +1,48 @@
+{
+  "name": "pacman-escritorio",
+  "productName": "Pacman",
+  "version": "1.13.0",
+  "description": "Pacman - evaluación nutricional y dietas",
+  "main": "main.js",
+  "author": "Rodrigo Chura",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "bo.pacman.escritorio",
+    "productName": "Pacman",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pacman",
+      "artifactName": "Pacman-Instalador-${version}.exe",
+      "language": "3082",
+      "installerLanguages": [
+        "es_ES"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.66.0",
+    "resedit": "^2.0.3"
+  }
+}

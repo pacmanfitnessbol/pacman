@@ -1,0 +1,16 @@
+const { _electron: electron } = require('playwright'); const fs = require('fs');
+(async () => {
+  const app = await electron.launch({ args: ['--no-sandbox', '.'], cwd: __dirname, env: { ...process.env, PACMAN_SITIO: 'http://localhost:1/' } });
+  const w = await app.firstWindow(); const errs = []; w.on('pageerror', e => errs.push(String(e))); await w.waitForTimeout(3000);
+  const u = await w.evaluate(async () => { const P = __p; await P.put('clientes', { id: 'av1', nombre: 'Clienta Demo', sexo: 'M', fnac: '1992-05-01', estatura: 1.54, objetivo: 'bajar' });
+    const F = ['2026-01-10', '2026-03-01', '2026-05-15', '2026-08-01', '2026-10-10', '2026-12-24'];
+    for (let i = 0; i < F.length; i++) { const t = i / 5; await P.put('evals', { id: 'av' + i, cid: 'av1', fecha: F[i], peso: 60.4 - 7.2 * t, cuello: 32 - 1 * t, hombro: 98 - 2 * t, cintura: 82 - 8.7 * t, abdomen: 88.5 - 9.7 * t, gluteo: 95.6 - 7.8 * t, isquio: 52 - 2 * t, pecho: 103 - 7 * t, biceps: 26.5 - 1.9 * t, antebrazo: 23 - 0.6 * t, muneca: 15, cuadriceps: 50.3 - 2.6 * t, pantorrilla: 35 - 0.5 * t, est: 1.54, grasa: 33.9 - 4.7 * t }); }
+    // fotos de prueba en 2 sesiones
+    const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'rutina/hero_mujer.png'; });
+    for (const [k, fe] of [[0, '2026-01-10'], [1, '2026-12-24']]) { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = k ? '#2a4' : '#777'; x.fillRect(0, 0, 600, 800); x.drawImage(im, 0, 0, 600, 800); const d = c.toDataURL('image/jpeg', .85); const fotos = {}; for (const p of ['frente', 'espalda']) { const id = 'sf' + k + p; await P.putFoto({ id, data: d }); fotos[p] = { id, thumb: d }; } await P.put('sesiones', { id: 'ss' + k, cid: 'av1', fecha: fe, fotos }); }
+    window.__iaFake = async () => ({ titular: 'Un año de trabajo que se nota', diagnostico: 'Bajaste 7,2 kg y casi 5 % de grasa con un ritmo sano.\nTu cintura bajó más que tu glúteo: tu figura se ve más marcada.\nLa masa magra bajó un poco: ahora toca fuerza.', logros: ['−7,2 kg de peso', '−8,7 cm de cintura', '−4,7 % de grasa'], a_mejorar: ['Masa magra −2,3 kg: subir proteína y pesos'], alimentacion: ['Proteína en cada comida'], entrenamiento: ['Pierna y glúteo 2 veces por semana'], habitos: ['Dormir 7-8 h'], proximo_objetivo: 'Recuperar 1 kg de masa magra en 8 semanas' });
+    
+    const med = P.avanceMedidas(P.S.clientes.av1); const [diag, fotos] = await Promise.all([P.avanceDiagnostico(P.S.clientes.av1, med), P.avanceFotos('av1')]);
+    const r = document.querySelector('#render'); r.innerHTML = P.htmlInformeAvance(P.S.clientes.av1, { diag, fotos }); await new Promise(o => setTimeout(o, 800)); const cv = await P.aCanvas(r.querySelector('.ia-pg'), 1); r.innerHTML = ''; return [cv.toDataURL('image/jpeg', .85), med.out.length, fotos.length, !!diag, JSON.stringify(window.__dbg)]; });
+  fs.writeFileSync('/home/claude/canva/avance.jpg', Buffer.from(u[0].split(',')[1], 'base64')); console.log('medidas', u[1], 'fotos', u[2], 'diag', u[3], u[4], 'ERRS', errs); await app.close();
+})().catch(e => { console.error('FALLO', e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });
