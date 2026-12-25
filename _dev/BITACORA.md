@@ -13,7 +13,13 @@ Ideas pendientes (las aprueba Rodrigo):
 - Enlace propio para cada clienta: requiere cambiar la seguridad de Firebase con Rodrigo.
 - Figuras de ejercicios que faltan (peso muerto, abdominal bajo, más figuras de hombre): las sube Rodrigo.
 
-<<<<<<< Updated upstream
+## 2026-12-22 · Informe final (pedido por Rodrigo)
+- 🩺 Salud: un solo botón «📘 Informe final» (se quitaron «Informe de salud» y «Rehacer»). Elige Coach (técnico) o Atleta (la MISMA información explicada simple: cada valor con qué significa, causas, plan, controles y glosario). Casilla opcional «Mostrar nombres de productos» (apagada por defecto).
+- PDF: arreglado el corte del lado derecho (jsPDF giraba las hojas más anchas que altas) y hojas de alto uniforme.
+- Análisis: rangos del laboratorio por sexo («M: … F: …»), dígitos partidos, «Límites/Bajo/Elevado/Menor a», recuentos en mil/mill.
+- Cambios sugeridos: «🩺 Ajuste según análisis» en Dietas y en el informe → la IA propone órdenes sobre la última dieta, Rodrigo las revisa y se crea la dieta nueva con motivos y notas. «Enfoque de entreno» se guarda en la ficha y se ve en Atletas Pro.
+- Reglas: nunca dosis ni cambios de productos; nada se envía sin revisión de Rodrigo. No subir análisis reales al repositorio.
+
 ## 2026-12-23 · v1798042560 (revisión diaria automática)
 Revisado:
 - `node --check` de todos los .js de _dev/src: sin errores.
@@ -197,14 +203,6 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - BOL_DEPORTES pasó de 9 a 33 deportes en 5 grupos (Fuerza y físico, Combate, Equipo, Raqueta, Resistencia, Salud): culturismo volumen/definición, bikini/wellness, powerlifting, halterofilia, CrossFit, gimnasia/calistenia, velocidad/saltos, lanzamientos, boxeo, kick/muay thai, MMA, judo/lucha/jiu-jitsu, karate/taekwondo, fútbol, futsal, básquet, vóley, rugby, handball/hockey, tenis/pádel, tenis de mesa/bádminton, running 5-10 km, maratón/trail, ciclismo, natación, triatlón, remo/canotaje, andinismo en altura, gimnasio salud, baile/zumba, bajar grasa, adultos mayores. Cada uno: proteína y carbos (g/kg), grasa (% kcal), consejo, micronutrientes; sin productos ni dosis.
 - 🔎 Buscador de deporte en «Por deporte» y pestaña nueva «📋 Tabla de todos» (con los gramos de la clienta abierta debajo de cada deporte; cabe en 412 px).
 - Fuentes nuevas: Slater y Phillips 2011, Stellingwerff 2011, UEFA 2021, Ranchordas 2013 (tenis), Shaw 2014 (natación), andinismo 2023; rangos de carbos ACSM 2016 según horas de entreno.
-=======
-## 2026-12-22 · Informe final (pedido por Rodrigo)
-- 🩺 Salud: un solo botón «📘 Informe final» (se quitaron «Informe de salud» y «Rehacer»). Elige Coach (técnico) o Atleta (la MISMA información explicada simple: cada valor con qué significa, causas, plan, controles y glosario). Casilla opcional «Mostrar nombres de productos» (apagada por defecto).
-- PDF: arreglado el corte del lado derecho (jsPDF giraba las hojas más anchas que altas) y hojas de alto uniforme.
-- Análisis: rangos del laboratorio por sexo («M: … F: …»), dígitos partidos, «Límites/Bajo/Elevado/Menor a», recuentos en mil/mill.
-- Cambios sugeridos: «🩺 Ajuste según análisis» en Dietas y en el informe → la IA propone órdenes sobre la última dieta, Rodrigo las revisa y se crea la dieta nueva con motivos y notas. «Enfoque de entreno» se guarda en la ficha y se ve en Atletas Pro.
-- Reglas: nunca dosis ni cambios de productos; nada se envía sin revisión de Rodrigo. No subir análisis reales al repositorio.
->>>>>>> Stashed changes
 
 ## 2026-12-24 · Informe de avance más profesional (pedido de Rodrigo)
 - htmlInformeAvance: nuevo diseño con el estilo de los informes de Pacman (verde oscuro y dorado, logo de Rodrigo, Montserrat): cifras destacadas, resumen, tabla Antes · Hoy · Cambio con estado, y gráficos con área y grilla. Sin emojis de caricatura.
@@ -235,3 +233,13 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 ## 2026-12-24 · 📝 Ortografía (pedido de Rodrigo)
 - Al enviar rutinas (libro, una foto, Word/PDF) se corrigen solas las palabras del gimnasio mal escritas o sin tilde (ortoTxt/ORTO: bíceps, tríceps, cuádriceps, máquina, hip thrust, extensiones, día…), sin tocar lo guardado.
 - Botón «📝 Ortografía» en el editor de rutinas y de dietas: revisa todo el texto con la IA (o con el diccionario si no hay IA) y muestra cada cambio para aprobarlo antes de aplicarlo.
+
+## 2026-12-25 · Revisión diaria automática · v1798191644
+- Revisado: `node --check` de los 7 .js de _dev/src (todo bien); `probar.sh` antes de tocar nada: TODAS LAS PRUEBAS OK; revisión del código nuevo de 🤝 Tus servicios y 📝 Ortografía; el sitio no se pudo abrir desde aquí (red bloqueada), pero el despliegue de GitHub Pages del commit 5f7b6f8 salió «success» y version.json en main muestra 1798191644.
+- Arreglos:
+  1. Mensaje de bienvenida con pago «Por clase»: decía «Bs 400 por clase» usando el precio TOTAL del plan; ahora dice «Bs 400 en total, pagando por clase (Bs X cada una)».
+  2. Permiso (🔄 Reprogramar): si se borraba la nueva fecha o quedaba igual a la original, la clase desaparecía del calendario sin aviso; ahora pide elegir una fecha distinta.
+  3. Corrector de rutinas: «ñaterales» → «laterales» nunca se corregía (en JavaScript `\b` no ve la «ñ» como letra); ahora usa `(?<!\p{L})` con la bandera u.
+  4. Bitácora: se quitaron marcas de conflicto de una fusión (`<<<<<<<`, `=======`, `>>>>>>>`); la entrada «Informe final» del 22-dic quedó en su lugar.
+- Novedades: UNSW / Women in Sport and Activity Journal (dic-2026): 48 mujeres de 38-50 años en perimenopausia, pesas 2 veces por semana 12 semanas → ≈1 kg más de masa magra y mucha más fuerza de piernas y pecho, sin cambio en grasa ni análisis. JISSN (meta-análisis de 75 estudios, 1.206 atletas): los batidos de proteína solo mejoraron el rendimiento cuando además daban más calorías; lo que importa es el total del día (≈2 g/kg).
+- Ideas pendientes (para Rodrigo): plantilla de rutina «perimenopausia 2 días por semana» en máquinas; en el Boletín, mostrar que la proteína se mide por el total del día (comida + batido); en Tus servicios, que «Permisos por plan» vacío no quede en 0.
