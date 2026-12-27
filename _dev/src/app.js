@@ -6097,18 +6097,41 @@ function fotoDe(M, mias, usados) {
   const a = fotoPropia(M, Object.assign(new Set(mias), { soloVer: 1 })), b = platoModelo(M, Object.assign(new Set(usados), { soloVer: 1 }));
   return a && (!b || a.sc >= b.sc) ? a : b;
 }
+// si una línea empieza con «ó…», es la otra opción de la línea de arriba
+function unirOpciones(cm) { const L = []; for (const it of cm.items) { const t = String(it.texto || it.n || ''); if (L.length && (/^\s*[oóOÓ](?:\s|$)/.test(t) || /\s[oóOÓ]\s*$|\/\s*$/.test(L[L.length - 1].texto))) L[L.length - 1] = { texto: L[L.length - 1].texto.replace(/\s+[oóOÓ]\s*$|\s*\/\s*$/, '') + ' o ' + t.replace(/^\s*[oóOÓ](?:\s+|$)/, '') }; else L.push({ texto: t }); } return { nombre: cm.nombre, items: L }; }
+// f.partes = [[foto, foto…], [foto]]: dentro de una parte son OPCIONES (se dibujan con «ó»); partes distintas se comen juntas
 function elegirFoto(cm, mias = new Set(), usados = new Set()) {
-  const M = tagsComida(cm), ordenT = [...M.T], solo = g => ({ T: new Set(Array.isArray(g) ? g : [g]), primero: new Set() });
+  cm = unirOpciones(cm);
+  const M0 = tagsComida(cm), hayProt = [...M0.T].some(g => esProt(g) && g !== 'huevo');
+  const solo = g => ({ T: new Set(g === 'licuado' && M0.T.has('verde') ? ['licuado', 'verde'] : [g]), primero: new Set() });
+  const alt = cm.items.map(i => nrmF(i.texto)).filter(t => !SUPL_RE.test(t) && !IGNORAR_LINEA.test(t)).map(t => alternativas(t, hayProt)).filter(x => x.length)
+    .sort((a, b) => (esProt(b[0].m) - esProt(a[0].m)) || (hayProt ? esCarb(b[0].m) - esCarb(a[0].m) : 0))[0] || [];
+  // el plato con la PRIMERA opción
+  const otras = new Set(alt.slice(1).flatMap(o => o.T).filter(g => !alt[0].T.includes(g)));
+  const M = { T: new Set([...M0.T].filter(g => !otras.has(g))), primero: M0.primero }, ordenT = [...M.T];
   const marcar = f => { if (f.fuente === 'tuya') { const d = fotosPropias().find(x => x.img === f.u); if (d) mias.add(d.id); } else usados.add(f.id); };
   // sopa junto con otro plato: la sopa va en su propia foto
-  const sinSopa = M.T.has('sopa') && ordenT.some(esProt) ? { T: new Set(ordenT.filter(g => g !== 'sopa')), primero: M.primero } : M;
-  let f = fotoDe(sinSopa, mias, usados);
-  if (!f) for (const g of ordenT) { if (g === 'verde') continue; f = fotoDe(solo(g === 'licuado' && M.T.has('verde') ? ['licuado', 'verde'] : g), mias, usados); if (f) break; }
+  const conSopa = M.T.has('sopa') && ordenT.some(esProt), base = conSopa ? { T: new Set(ordenT.filter(g => g !== 'sopa')), primero: M.primero } : M;
+  let f = fotoDe(base, mias, usados);
+  if (!f) for (const g of ordenT) { if (g === 'verde') continue; f = fotoDe(solo(g), mias, usados); if (f) break; }
   if (!f) return null;
-  const cubre = f.tags || new Set(), hayProt = ordenT.some(g => esProt(g) && g !== 'huevo');
-  const g2 = ordenT.find(g => SEGUNDA.includes(g) && !cubre.has(g) && !(g === 'fruta' && ESPECIFICAS.some(e => cubre.has(e))) && (g === 'sopa' || !hayProt || (esCarb(g) && g !== 'avena' && g !== 'pan' && ![...cubre].some(esCarb))));
-  if (g2) { const f2 = fotoDe(solo(g2 === 'licuado' && M.T.has('verde') ? ['licuado', 'verde'] : g2), mias, usados); if (f2 && f2.u !== f.u) { if (g2 === 'sopa') { f = { ...f2, u2: f.u, nom: f2.nom + ' y ' + f.nom }; } else f = { ...f, u2: f2.u, nom: f.nom + ' y ' + f2.nom }; } }
-  marcar(f); return f;
+  const cubre = new Set(f.tags || []), partes = [[f]];
+  if (alt.length) {
+    let fila = partes[0];
+    if (!cubre.has(alt[0].m)) { const fa = fotoDe(solo(alt[0].m), mias, usados); if (fa) { fila = [fa]; partes.push(fila); cubre.add(alt[0].m); } }
+    if (cubre.has(alt[0].m)) for (const o of alt.slice(1)) {
+      const B = { T: new Set([...base.T].filter(g => !alt[0].T.includes(g)).concat(o.T)), primero: new Set(o.T) };
+      let fb = fila === partes[0] ? fotoDe(B, mias, usados) : null; if (!fb?.tags?.has(o.m)) fb = fotoDe(solo(o.m), mias, usados);
+      if (fb && !fila.some(x => x.u === fb.u)) fila.push(fb); cubre.add(o.m);
+    }
+  }
+  if (partes.length < 2) {
+    const g2 = conSopa ? 'sopa' : ordenT.find(g => SEGUNDA.includes(g) && !cubre.has(g) && !(g === 'fruta' && ESPECIFICAS.some(e => cubre.has(e))) && (g === 'sopa' || !hayProt || (esCarb(g) && g !== 'avena' && g !== 'pan' && ![...cubre].some(esCarb))));
+    const f2 = g2 && fotoDe(solo(g2), mias, usados);
+    if (f2 && !partes[0].some(x => x.u === f2.u)) { if (g2 === 'sopa') partes.unshift([f2]); else partes.push([f2]); }
+  }
+  marcar(f);
+  return { ...f, u: partes[0][0].u, partes: partes.map(p => p.map(x => x.u)), nom: partes.map(p => p.map(x => x.nom).join(' ó ')).join(' y ') };
 }
 /* ---- 📸 Mis fotos de comidas: tus fotos van primero; si no hay una que coincida, se usa una de internet ---- */
 const fotosPropias = () => Object.values(S.documentos || {}).filter(d => d.tipo === 'fotocomida' && d.img);
@@ -6124,9 +6147,22 @@ const grupos = (t, G) => new Set(G.filter(([, re]) => re.test(t)).map(([k]) => k
 // etiquetas de una comida (sin cápsulas, café, té ni condimentos) y de una foto
 const IGNORAR_LINEA = /^\s*[\d/.,]*\s*(?:tazas?|vasos?)?\s*(?:de\s+)?(?:te|mate|cafe|infusion|agua|flor de jamaica)\b/, CONDIMENTO = /aceite|vinagre|estevia|canela|\bsal\b|limon/;
 const ESPECIFICAS = ['papaya', 'pina', 'melon', 'manzana', 'platano', 'frutilla', 'naranja', 'sandia', 'kiwi', 'mango', 'uva', 'durazno'];
+// «papaya ó 2 rodajas de piña», «pollo/trucha», «quinua o arroz» → las opciones por separado
+const opcionesDe = t => t.split(/\s+[ou]\s+(?:u\s+)?|(?<=[a-z)])\s*\/\s*(?:o\s+)?(?=[a-z\d])/).map(x => x.trim()).filter(Boolean);
+const ENVASE = ['licuado', 'sopa', 'taco', 'waffle', 'sandwich', 'galleta', 'pan', 'yogur', 'leche', 'gelatina'];
+// devuelve [[tags opción 1], [tags opción 2], …] solo si de verdad son comidas distintas («sopa de pollo/verduras» es UNA sopa)
+function alternativas(t, hayProt) {
+  const O = []; let a = null;
+  for (const o of opcionesDe(t)) { const T = tagsLinea(o), m = T.find(g => esProt(g)) || T.find(g => ENVASE.includes(g)) || T.find(g => esCarb(g)) || T.find(g => SEGUNDA.includes(g) || g === 'ensalada' || g === 'brocoli');
+    if (!m) { if (!O.length) return []; continue; }
+    if (hayProt && !esProt(m) && !esCarb(m) && !ENVASE.slice(0, 5).includes(m)) { if (!O.length) return []; continue; }
+    if (!a) a = m; else if (ENVASE.includes(a) && !ENVASE.includes(m) && !/^(?:\d|una?\b|medi[ao]\b)/.test(o)) continue;
+    if (!O.some(x => x.m === m)) O.push({ m, T }); }
+  return O.length > 1 ? O.slice(0, 3) : [];
+}
 // lee UNA línea («150 gr de papaya ó 2 rodajas de piña») → qué comida es
 function tagsLinea(t) { const T = [];
-  const uno = t.split(/\s+o\s+|(?<=[a-z)])\s*\/\s*(?=[a-z])/)[0];
+  const uno = opcionesDe(t)[0];
   const pl = F_PLATO.find(([, re]) => re.test(uno)); if (pl) { T.push(pl[0]); if (pl[0] === 'licuado' && /verde|espinaca|pepino|apio|kale/.test(t)) T.push('verde'); return T; }
   const limpio = x => x.split(/\s*\+\s*/).filter(p => !CONDIMENTO.test(p)).join(' + ').replace(/(galletas?|pan|tortillas?)\s+de\s+(avena|quinua|arroz)/g, '$1');
   const t1 = limpio(uno), tf = limpio(t);
