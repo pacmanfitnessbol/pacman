@@ -264,3 +264,8 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
   3. Menú ☰ Más: al estar en 💼 Negocio y cobros no se marcaba como activo; se agregó 'negocio' a la lista.
 - Novedades: JISSN 2026, revisión de 23 investigadores sobre mitos del entrenamiento y la nutrición en mujeres (proteína ≈1,6-1,9 g/kg igual que los hombres; no hace falta dieta ni rutina distinta por fase del ciclo; si hay más hambre en la fase lútea, comer más; ayunos largos aumentan el riesgo de baja disponibilidad de energía; hierro solo si la ferritina está baja). JISSN 2026, ensayo 2×3 en mujeres de mediana edad y mayores: pesas solas vs pesas + cardio con tres metas de proteína (ficha en PubMed 42735207); estudio hermano en Eur J Nutr (sep-2026) revisa riñón, hígado y lípidos con esas proteínas.
 - Ideas pendientes (para Rodrigo): mensaje «Mitos y verdades para mujeres que entrenan» en el Boletín; aviso de hambre en fase lútea para ajustar la dieta sin culpa; decidir si en pantalla se dice «IMC» en vez de «BMI» (hoy aparece BMI en varias tablas, como en su ficha).
+
+## 2026-12-27 · Fotos de la dieta según lo que dice cada comida (pedido de Rodrigo)
+- La foto de cada comida sale del texto: sopa, taco, licuado, waffle y sándwich mandan en su línea; «papaya ó piña» o «melón + kéfir» muestran las dos fotos (`elegirFoto`, `tagsLinea`). Un almuerzo sin sopa ya no puede recibir la foto de una sopa.
+- 43 fotos nuevas en `platos/` (créditos en `platos/CREDITOS.txt`: no borrar). Sin emojis: si no hay foto se usa un plato neutro.
+- Vale para toda dieta subida, dictada o armada. Prueba: `test-fotos.js`.
