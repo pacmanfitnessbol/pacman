@@ -6081,46 +6081,80 @@ function sacarRecetas(info) {
 const PLATOS = [['pollo_arroz_ensalada', 'pollo arroz ensalada', 'pollo con arroz y ensalada'], ['pollo_quinua', 'pollo quinua ensalada', 'pollo con quinua y ensalada'], ['pierna_pollo', 'pollo quinua', 'pierna de pollo con quinua'],
   ['pollo_mani', 'pollo ensalada mani', 'pollo con ensalada y maní'], ['bife_arroz', 'res arroz ensalada', 'carne con arroz y ensalada'], ['chuleta_fideo', 'res fideo', 'carne con fideo'], ['hamburguesa', 'hamburguesa ensalada', 'hamburguesa con ensalada'],
   ['pescado', 'pescado ensalada', 'pescado con ensalada'], ['higado_gelatina', 'higado ensalada gelatina', 'hígado con ensalada'], ['desayuno', 'huevo avena fruta', 'huevo, avena y fruta'], ['huevo_pan', 'huevo pan ensalada palta', 'huevo con pan'],
-  ['waffle', 'waffle', 'waffles'], ['licuado_verde', 'licuado', 'licuado verde'], ['fruta_yogurt', 'fruta yogur', 'fruta con yogur'], ['kefir', 'yogur', 'yogur/kéfir'], ['kefir_limon', 'yogur', 'kéfir']];
-function platoModelo(cm, usados = new Set()) {
-  const M = tagsComida(cm); let mejor = null, ms = 0;
-  for (const [id, tg, nom] of PLATOS) { let sc = puntajeExacto(tagsTexto(tg), M); if (sc < 1.5) continue; if (usados.has(id)) sc -= 0.5; if (sc > ms) { ms = sc; mejor = [id, nom]; } }
-  if (!mejor) return null; if (!usados.soloVer) usados.add(mejor[0]); return { u: 'platos/' + mejor[0] + '.jpg', cr: '', fuente: 'pacman', nom: mejor[1], sc: ms, id: mejor[0] };
+  ['waffle', 'waffle', 'waffles'], ['licuado_verde', 'licuado verde', 'licuado verde'], ['fruta_yogurt', 'fruta yogur', 'fruta con yogur'], ['kefir', 'yogur', 'yogur/kéfir'], ['kefir_limon', 'yogur', 'kéfir'],
+  ['pollo_ensalada', 'pollo ensalada', 'pollo con ensalada'], ['carne_ensalada', 'res ensalada', 'carne con ensalada'], ['atun_ensalada', 'atun ensalada', 'atún con ensalada'], ['sopa_pollo', 'sopa', 'sopa de pollo'], ['taco', 'taco', 'taco de carne'], ['licuado_fruta', 'licuado', 'licuado de fruta'],
+  ['papaya', 'papaya', 'papaya'], ['pina', 'pina', 'piña'], ['melon', 'melon', 'melón'], ['manzana', 'manzana', 'manzana'], ['platano', 'platano', 'plátano'], ['frutilla', 'frutilla', 'frutilla'], ['naranja', 'naranja', 'naranja'], ['fruta', 'fruta', 'fruta picada'],
+  ['huevos', 'huevo', 'huevos duros'], ['avena', 'avena', 'avena'], ['gelatina', 'gelatina', 'gelatina'], ['capsulas', 'capsula', 'cápsulas'], ['cafe', 'infusion', 'café o infusión'],
+  ['arroz', 'arroz', 'arroz'], ['quinua', 'quinua', 'quinua'], ['fideo', 'fideo', 'fideo'], ['papa', 'papa', 'papa'], ['camote', 'camote', 'camote'], ['choclo', 'choclo', 'choclo'], ['pan', 'pan', 'pan'], ['queso', 'queso', 'queso'], ['leche', 'leche', 'leche'], ['mani', 'mani', 'maní'], ['almendras', 'almendra', 'almendras'], ['galletas', 'galleta', 'galletas'], ['sandwich', 'sandwich', 'sándwich'], ['sandia', 'sandia', 'sandía'], ['kiwi', 'kiwi', 'kiwi'], ['mango', 'mango', 'mango'], ['uva', 'uva', 'uva'], ['durazno', 'durazno', 'durazno'], ['legumbres', 'lenteja', 'legumbres'], ['palta', 'palta', 'palta'], ['brocoli', 'brocoli', 'verduras cocidas'], ['ensalada', 'ensalada', 'ensalada'], ['higado', 'higado ensalada', 'hígado con ensalada']];
+function platoModelo(M, usados = new Set()) {
+  let mejor = null, ms = 0;
+  for (const [id, tg, nom] of PLATOS) { let sc = puntajeExacto(tagsTexto(tg), M); if (sc < 1.4) continue; if (usados.has(id)) sc -= 0.5; if (sc > ms) { ms = sc; mejor = [id, nom]; } }
+  if (!mejor) return null; if (!usados.soloVer) usados.add(mejor[0]); return { u: 'platos/' + mejor[0] + '.jpg', cr: '', fuente: 'pacman', nom: mejor[1], sc: ms, id: mejor[0], tags: tagsTexto(PLATOS.find(p => p[0] === mejor[0])[1]) };
+}
+// 1) la foto que mejor coincide con el plato; 2) si la comida trae otra cosa principal (sopa + carne, papaya o piña, melón + kéfir) se ponen las dos
+const SEGUNDA = ['sopa', 'yogur', 'licuado', 'waffle', 'taco', 'huevo', 'avena', 'fruta', 'papaya', 'pina', 'melon', 'manzana', 'platano', 'frutilla', 'naranja', 'sandia', 'kiwi', 'mango', 'uva', 'durazno', 'sandwich', 'pan', 'galleta', 'queso', 'leche', 'palta', 'almendra', 'mani', 'arroz', 'quinua', 'papa', 'camote', 'fideo', 'choclo', 'legumbre'];
+function fotoDe(M, mias, usados) {
+  const a = fotoPropia(M, Object.assign(new Set(mias), { soloVer: 1 })), b = platoModelo(M, Object.assign(new Set(usados), { soloVer: 1 }));
+  return a && (!b || a.sc >= b.sc) ? a : b;
 }
 function elegirFoto(cm, mias = new Set(), usados = new Set()) {
-  const a = fotoPropia(cm, Object.assign(new Set(mias), { soloVer: 1 })), b = platoModelo(cm, Object.assign(new Set(usados), { soloVer: 1 }));
-  const f = a && (!b || a.sc > b.sc || (a.sc === b.sc && !b.rep)) ? a : b; if (!f) return null;
-  if (f.fuente === 'tuya') { const d = fotosPropias().find(x => x.img === f.u); if (d) mias.add(d.id); } else usados.add(f.id); return f;
+  const M = tagsComida(cm), ordenT = [...M.T], solo = g => ({ T: new Set(Array.isArray(g) ? g : [g]), primero: new Set() });
+  const marcar = f => { if (f.fuente === 'tuya') { const d = fotosPropias().find(x => x.img === f.u); if (d) mias.add(d.id); } else usados.add(f.id); };
+  // sopa junto con otro plato: la sopa va en su propia foto
+  const sinSopa = M.T.has('sopa') && ordenT.some(esProt) ? { T: new Set(ordenT.filter(g => g !== 'sopa')), primero: M.primero } : M;
+  let f = fotoDe(sinSopa, mias, usados);
+  if (!f) for (const g of ordenT) { if (g === 'verde') continue; f = fotoDe(solo(g === 'licuado' && M.T.has('verde') ? ['licuado', 'verde'] : g), mias, usados); if (f) break; }
+  if (!f) return null;
+  const cubre = f.tags || new Set(), hayProt = ordenT.some(g => esProt(g) && g !== 'huevo');
+  const g2 = ordenT.find(g => SEGUNDA.includes(g) && !cubre.has(g) && !(g === 'fruta' && ESPECIFICAS.some(e => cubre.has(e))) && (g === 'sopa' || !hayProt || (esCarb(g) && g !== 'avena' && g !== 'pan' && ![...cubre].some(esCarb))));
+  if (g2) { const f2 = fotoDe(solo(g2 === 'licuado' && M.T.has('verde') ? ['licuado', 'verde'] : g2), mias, usados); if (f2 && f2.u !== f.u) { if (g2 === 'sopa') { f = { ...f2, u2: f.u, nom: f2.nom + ' y ' + f.nom }; } else f = { ...f, u2: f2.u, nom: f.nom + ' y ' + f2.nom }; } }
+  marcar(f); return f;
 }
 /* ---- 📸 Mis fotos de comidas: tus fotos van primero; si no hay una que coincida, se usa una de internet ---- */
 const fotosPropias = () => Object.values(S.documentos || {}).filter(d => d.tipo === 'fotocomida' && d.img);
 const nrmF = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const PAL_VACIA = new Set(['con', 'de', 'del', 'la', 'el', 'y', 'a', 'al', 'en', 'los', 'las', 'una', 'un', 'o', 'plato', 'foto']);
 // grupos para elegir bien la foto: la carne y el acompañamiento de la foto deben ser los de la comida
-const F_PROT = [['pollo', /pollo|pechuga|pavo|ala\b|pierna/], ['pescado', /trucha|tilapia|pescado|sabalo|salmon|pejerrey|merluza|surubi|paiche/], ['atun', /\batun\b/], ['hamburguesa', /hamburguesa/], ['res', /\bres\b|bife|chuleta|carne(?! de soya)|lomo|molida/], ['higado', /higado/], ['huevo', /huevo|omelet|clara/], ['cerdo', /cerdo|chancho/]];
-const F_CARB = [['arroz', /arroz/], ['quinua', /quinua|quinoa/], ['fideo', /fideo|pasta|tallarin|spaghetti/], ['papa', /\bpapa/], ['camote', /camote/], ['avena', /avena/], ['pan', /\bpan\b|tostada/], ['yuca', /yuca/]];
-const F_OTRO = [['ensalada', /ensalada|verdura|lechuga|brocoli|espinaca/], ['licuado', /licuado|batido|smoothie|jugo/], ['yogur', /yogur|kefir/], ['fruta', /fruta|manzana|platano|banana|papaya|naranja|frutilla|pina|uva|mandarina|kiwi/], ['waffle', /waffle|wafle|panqueque|pancake/], ['palta', /palta|aguacate/], ['mani', /\bmani\b|almendra|nuez|nueces/], ['gelatina', /gelatina/]];
+const F_PROT = [['pollo', /pollo|pechuga|pavo|ala\b|pierna/], ['pescado', /trucha|tilapia|pescado|sabalo|sardina|ceviche|salmon|pejerrey|merluza|surubi|paiche/], ['atun', /\batun\b/], ['hamburguesa', /hamburguesa/], ['res', /\bres\b|bife|chuleta|carne(?! de soya)|lomo|molida|bistec|churrasco|asado|charque|corazon|jigote|milanesa(?! de (?:pollo|pechuga|soya))/], ['higado', /higado/], ['huevo', /huevo|omelet|clara/], ['cerdo', /cerdo|chancho/]];
+const F_CARB = [['arroz', /arroz/], ['quinua', /quinua|quinoa/], ['fideo', /fideo|pasta|tallarin|spaghetti/], ['papa', /\bpapa/], ['camote', /camote/], ['avena', /avena|granola|\bcereal\b/], ['pan', /\bpan\b|tostada/], ['yuca', /yuca/], ['choclo', /choclo|\bmaiz\b|\bmote\b/], ['legumbre', /lenteja|garbanzo|frijol|poroto|\bhabas?\b/]];
+const F_OTRO = [['brocoli', /brocoli|coliflor|vainita|verduras? (?:al vapor|cocidas?|salteadas?|hervidas?)/], ['queso', /queso|requeson|quesillo/], ['leche', /\bleche\b/], ['galleta', /galleta/], ['almendra', /almendra|nuez|nueces|frutos secos/], ['ensalada', /ensalada(?! de frutas?)|verdura|lechuga|brocoli|espinaca/], ['yogur', /yogur|kefir/], ['papaya', /papaya/], ['pina', /\bpinas?\b/], ['melon', /\bmelon/], ['manzana', /manzana/], ['platano', /platano|banana|guineo/], ['frutilla', /frutilla|fresa/], ['naranja', /naranja|mandarina/], ['sandia', /sandia/], ['kiwi', /kiwi/], ['mango', /\bmango/], ['uva', /\buvas?\b/], ['durazno', /durazno/], ['fruta', /\bfrutas?\b(?! secos)|\bpera|arandano|granadilla|tumbo|chirimoya/], ['palta', /palta|aguacate/], ['mani', /\bmani\b|almendra|nuez|nueces/], ['gelatina', /gelatina/]];
+// platos que mandan: si la línea es una sopa, un taco, un licuado o un waffle, lo demás son sus ingredientes
+const F_PLATO = [['licuado', /licuado|batido|smoothie|\bjugo\b|\bwhey\b|\bshake\b|proteina en polvo|\bscoops?\b|caseina/], ['sandwich', /sandwich|sanduich|emparedado|\bwraps?\b/], ['sopa', /\bsopa|\bcaldo|chairo|\blawa\b|\bcrema de/], ['taco', /\btacos?\b|burrito|fajita/], ['waffle', /waffle|wafle|panqueque|pancake/]];
 const grupos = (t, G) => new Set(G.filter(([, re]) => re.test(t)).map(([k]) => k));
 // etiquetas de una comida (sin cápsulas, café, té ni condimentos) y de una foto
-const IGNORAR_LINEA = /^\s*[\d/.,]*\s*(?:tazas?|vasos?)?\s*(?:de\s+)?(?:te|mate|cafe|infusion|agua|flor de jamaica)\b|aceite|vinagre|estevia|canela|\bsal\b/;
-function tagsComida(cm) { const T = new Set(), primero = new Set(); cm.items.forEach((i, k) => { const t = nrmF(i.texto || i.n || ''); if (!t || SUPL_RE.test(t) && !/\b(?:huevos?|pollo|arroz|scoop|licuado)\b/.test(t)) return; if (IGNORAR_LINEA.test(t) && !/licuado|batido/.test(t)) return;
-  const t1 = (t.split(/\s+o\s+|\s*\/\s*/)[0] + (/licuado|batido/.test(t) ? ' licuado' : '')).replace(/(waffles?|wafles?|panqueques?|pancakes?|galletas?|pan)\s+de\s+(avena|quinua|arroz)/g, '$1'); for (const G of [F_PROT, F_CARB, F_OTRO]) for (const [g, re] of G) if (re.test(t1)) { T.add(g); if (k === 0) primero.add(g); } }); return { T, primero }; }
-const tagsTexto = t => { t = nrmF(t); const T = new Set(); for (const G of [F_PROT, F_CARB, F_OTRO]) for (const [g, re] of G) if (re.test(t)) T.add(g); return T; };
+const IGNORAR_LINEA = /^\s*[\d/.,]*\s*(?:tazas?|vasos?)?\s*(?:de\s+)?(?:te|mate|cafe|infusion|agua|flor de jamaica)\b/, CONDIMENTO = /aceite|vinagre|estevia|canela|\bsal\b|limon/;
+const ESPECIFICAS = ['papaya', 'pina', 'melon', 'manzana', 'platano', 'frutilla', 'naranja', 'sandia', 'kiwi', 'mango', 'uva', 'durazno'];
+// lee UNA línea («150 gr de papaya ó 2 rodajas de piña») → qué comida es
+function tagsLinea(t) { const T = [];
+  const uno = t.split(/\s+o\s+|(?<=[a-z)])\s*\/\s*(?=[a-z])/)[0];
+  const pl = F_PLATO.find(([, re]) => re.test(uno)); if (pl) { T.push(pl[0]); if (pl[0] === 'licuado' && /verde|espinaca|pepino|apio|kale/.test(t)) T.push('verde'); return T; }
+  const limpio = x => x.split(/\s*\+\s*/).filter(p => !CONDIMENTO.test(p)).join(' + ').replace(/(galletas?|pan|tortillas?)\s+de\s+(avena|quinua|arroz)/g, '$1');
+  const t1 = limpio(uno), tf = limpio(t);
+  for (const G of [F_PROT, F_CARB, F_OTRO]) for (const [g, re] of G) if (re.test(ESPECIFICAS.includes(g) ? tf : t1)) T.push(g);
+  return T; }
+function tagsComida(cm) { const T = new Set(), primero = new Set(); let supl = 0, infus = 0;
+  cm.items.forEach((i, k) => { const t = nrmF(i.texto || i.n || ''); if (!t) return;
+    if ((SUPL_RE.test(t) || /bcaa|glutamina/.test(t)) && !/\b(?:huevos?|pollo|arroz|whey|licuado)\b/.test(t)) { supl++; return; }
+    if (IGNORAR_LINEA.test(t)) { infus++; return; }
+    for (const g of tagsLinea(t)) { T.add(g); if (k === 0) primero.add(g); } });
+  if (!T.size) { if (supl) T.add('capsula'); else if (infus) T.add('infusion'); }
+  return { T, primero }; }
+const tagsTexto = t => { t = nrmF(t); return new Set(/^(capsula|infusion)$/.test(t) ? [t] : tagsLinea(t)); };
 const esProt = g => F_PROT.some(([k]) => k === g), esCarb = g => F_CARB.some(([k]) => k === g);
 // puntaje exacto: la foto NO puede tener nada que la comida no tenga (salvo un poco de verdura o palta)
 function puntajeExacto(P, M) {
   if (!P.size) return -1; let sc = 0;
-  for (const g of P) { if (M.T.has(g)) sc += esProt(g) ? 3 : esCarb(g) ? 2 : 1.5; else if (g === 'ensalada') sc -= 1; else if (g === 'palta') sc -= 0.5; else return -1; if (M.primero.has(g)) sc += 1.5; }
+  for (const g of P) { if (M.T.has(g)) sc += esProt(g) ? 3 : esCarb(g) ? 2 : 1.5; else if (g === 'ensalada') sc -= 1; else if (g === 'palta') sc -= 0.5; else return -1; if (M.primero.has(g)) sc += 1.5; if (M.T.has(g)) sc -= 0.01 * [...M.T].indexOf(g); }
   const mp = [...M.T].filter(esProt); if (mp.length && ![...P].some(g => esProt(g) && M.T.has(g))) return -1;
   for (const g of M.T) if (esCarb(g) && !P.has(g)) sc -= 1;
   return sc;
 }
 function puntajeFoto(titulo, t) { return puntajeExacto(tagsTexto(titulo), { T: tagsTexto(t), primero: new Set() }); }
-function fotoPropia(cm, usados) {
-  const M = tagsComida(cm); let mejor = null, ms = 0;
-  for (const d of fotosPropias()) { let sc = puntajeExacto(tagsTexto(d.titulo), M); if (sc < 1.5) continue; sc += 0.5; if (usados?.has(d.id)) sc -= 0.5; if (sc > ms) { ms = sc; mejor = d; } }
+function fotoPropia(M, usados) {
+  let mejor = null, ms = 0;
+  for (const d of fotosPropias()) { let sc = puntajeExacto(tagsTexto(d.titulo), M); if (sc < 1.4) continue; sc += 0.5; if (usados?.has(d.id)) sc -= 0.5; if (sc > ms) { ms = sc; mejor = d; } }
   if (mejor && !usados?.soloVer) usados?.add(mejor.id);
-  return mejor ? { u: mejor.img, cr: '', fuente: 'tuya', nom: mejor.titulo, sc: ms } : null;
+  return mejor ? { u: mejor.img, cr: '', fuente: 'tuya', nom: mejor.titulo, sc: ms, tags: tagsTexto(mejor.titulo) } : null;
 }
 const tituloDeArchivo = n => { const t = String(n).replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\b(img|image|imagen|foto|photo|whatsapp|wa\d+|dsc|pxl|screenshot|captura)\b/gi, ' ').replace(/\b\d[\d.: ]*\b/g, ' ').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim(); return /[a-zñáéíóú]{3}/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : ''; };
 async function achicarFoto(file, lado = 520) {
@@ -6132,7 +6166,7 @@ function verFotosComida(volver) {
   const m = modal(`<div class="row" style="margin-bottom:8px"><h3 style="margin:0 auto 0 0">📸 Mis fotos de comidas (${l.length})</h3>${volver ? '<button id="fc-volver">← Volver a la hoja</button>' : '<button data-cerrar>Cerrar</button>'}</div>
     <p class="small mut" style="margin-top:0">Sube <b>todas tus fotos de una vez</b>: el nombre del archivo es el nombre de la comida (ej. «trucha con ensalada.jpg», «licuado verde 1 vaso.jpg»). Al armar la dieta, Pacman elige solo la foto que coincide con la carne y el acompañamiento de cada comida; si ninguna coincide, usa una de las fotos profesionales de Pacman.</p>
     <label class="btn pri" style="display:inline-block;cursor:pointer;margin-bottom:10px">➕ Subir fotos<input type="file" id="fc-sub" accept="image/*" multiple hidden></label>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px">${l.map(d => `<div class="card" style="margin:0;padding:8px;text-align:center"><img src="${d.img}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%"><div class="small" style="margin:6px 0;font-weight:700">${esc(d.titulo)}</div><button class="mini" data-fcn="${esc(d.id)}">🏷</button> <button class="mini del" data-fcx="${esc(d.id)}">✕</button></div>`).join('') || '<p class="mut">Todavía no tienes fotos.</p>'}</div>`, true);
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px">${l.map(d => `<div class="card" style="margin:0;padding:8px;text-align:center"><img src="${d.img}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%"><div class="small" style="margin:6px 0;font-weight:700">${esc(d.titulo)}</div><button class="mini" data-fcn="${esc(d.id)}">🏷</button> <button class="mini del" data-fcx="${esc(d.id)}">✕</button></div>`).join('') || '<p class="mut">Todavía no tienes fotos.</p>'}</div><p class="small mut" style="margin:12px 0 0">Algunas fotos de Pacman vienen de Wikimedia Commons. <a href="platos/CREDITOS.txt" target="_blank">Ver créditos</a></p>`, true);
   m.querySelector('#fc-volver')?.addEventListener('click', volver);
   m.querySelector('#fc-sub').onchange = async e => { const fs = [...e.target.files]; let n = 0; toast(`📸 Guardando ${fs.length} foto(s)…`, 20000);
     for (const f of fs) { let nom = tituloDeArchivo(f.name); if (!nom) nom = (await pedir(`¿Qué comida es esta foto? (${f.name})`, ''))?.trim(); if (!nom) continue;
@@ -6160,8 +6194,8 @@ function htmlRevision() {
   const sin = r.fotos.filter(x => !x.f), ok = r.fotos.length - sin.length;
   const sug = [...new Set(sin.map(x => x.tags.filter(g => g !== 'fruta').join(' con ').replace(/ con ([^ ]+)$/, ' y $1')).filter(Boolean))];
   return `<div class="card" style="margin:0 0 10px;padding:10px 12px;border-left:5px solid ${sin.length || r.faltan.length ? '#f08c00' : '#2b8a3e'};font-size:14px"><b>✔ Revisé la dieta antes de mostrártela</b><br>
-    ${ok ? `✅ ${ok} comida${ok > 1 ? 's' : ''} con foto que coincide exacto (${r.fotos.filter(x => x.f).map(x => `${esc(x.c)}: ${esc(x.f.nom || '')}${x.f.fuente === 'tuya' ? ' (tu foto)' : ''}`).join(' · ')})<br>` : ''}
-    ${sin.length ? `🎨 ${sin.length} con dibujo porque no tengo una foto exacta (${sin.map(x => esc(x.c)).join(', ')}). Sube en «📸 Mis fotos de comidas» una foto llamada: ${sug.map(x => `<b>«${esc(x)}»</b>`).join(', ')}<br>` : ''}
+    ${ok ? `✅ ${ok} comida${ok > 1 ? 's' : ''} con foto de lo que escribiste (${r.fotos.filter(x => x.f).map(x => `${esc(x.c)}: ${esc(x.f.nom || '')}${x.f.fuente === 'tuya' ? ' (tu foto)' : ''}`).join(' · ')})<br>` : ''}
+    ${sin.length ? `🍽 ${sin.length} con un plato neutro porque no tengo foto de eso (${sin.map(x => esc(x.c)).join(', ')}). Sube en «📸 Mis fotos de comidas» una foto llamada: ${sug.map(x => `<b>«${esc(x)}»</b>`).join(', ')}<br>` : ''}
     ${r.faltan.length ? `⚠️ Sin calorías: ${r.faltan.slice(0, 6).map(esc).join(' · ')}` : '✅ Todas las líneas tienen sus calorías'}</div>`;
 }
 async function imagenElegante(info, cid) {
@@ -8032,5 +8066,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }

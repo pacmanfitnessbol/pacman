@@ -267,5 +267,5 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 
 ## 2026-12-27 · Fotos de la dieta según lo que dice cada comida (pedido de Rodrigo)
 - La foto de cada comida sale del texto: sopa, taco, licuado, waffle y sándwich mandan en su línea; «papaya ó piña» o «melón + kéfir» muestran las dos fotos (`elegirFoto`, `tagsLinea`). Un almuerzo sin sopa ya no puede recibir la foto de una sopa.
-- 43 fotos nuevas en `platos/` (créditos en `platos/CREDITOS.txt`: no borrar). Sin emojis: si no hay foto se usa un plato neutro.
+- Más de 40 fotos nuevas en `platos/` (créditos en `platos/CREDITOS.txt`: no borrar). Sin emojis: si no hay foto se usa un plato neutro.
 - Vale para toda dieta subida, dictada o armada. Prueba: `test-fotos.js`.
