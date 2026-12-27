@@ -252,3 +252,6 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
   3. Registrar pago: aceptaba montos negativos; ahora pide un monto mayor a 0.
 - Novedades: JISSN 2026, recuperación tras competencia en culturismo natural (19 atletas): en 6 semanas vuelve casi todo el peso, a las 12 semanas la grasa igual que al inicio y +1,6 kg de masa magra; hormonas tiroideas, ánimo y sueño se normalizan; recomiendan subir comida de forma gradual y planificada. JISSN sep-2026 (Texas A&M, 64 adultos 45-65 años): creatina + ejercicio y dieta dio más fuerza y algo más de masa magra que placebo (parte puede ser agua).
 - Ideas pendientes (para Rodrigo): plantilla «post-competencia» (12 semanas de subida gradual de calorías con chequeo de peso/ánimo/sueño); en «Revisa antes de guardar» avisar si una medida salta mucho; que probar.sh haga el build solo si falta /tmp/pacman-web.
+
+## 2026-12-26 · 🤝 Servicios a la vista (pedido de Rodrigo) · v1798330897
+- «🤝 Servicios» salió de ☰ Más: ahora está en los atajos grandes de arriba (junto a Evaluación, Dietas y Rutinas) y en la barra principal. En celular (≤520 px) los 4 atajos usan letra 12,5 px para que entren en una línea a 412 px. test-plan ahora espera 4 atajos.

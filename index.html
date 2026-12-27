@@ -88,6 +88,7 @@ header{background-size:300px auto}
 header h1{font-size:24px;padding-bottom:12px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 #h-logo{width:40px;height:40px;background:#fff;border-radius:50%;padding:4px}
 #nav{order:3}#atajos{display:flex;gap:8px;width:100%;order:2;margin:0 0 10px}#atajos a{flex:1;text-align:center;padding:10px 6px;border-radius:12px;background:#ffffff22;border:1px solid #ffffff55;color:#fff;font-weight:700;font-size:15px;text-decoration:none}#atajos a.on{background:#f5c84c;color:#3b2a00;border-color:#f5c84c}
+@media(max-width:520px){#atajos{gap:5px}#atajos a{font-size:12.5px;letter-spacing:-.2px;padding:8px 1px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 header h1 span{font-weight:500;opacity:.75;font-size:15px;margin-left:8px}
 nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto;justify-content:flex-end}
 #sync{font-size:13px;background:#ffffff22;border-radius:20px;padding:4px 10px;margin-bottom:12px;white-space:nowrap}#sync.warn{background:#ffd8a8;color:#5c3c00}
@@ -127,11 +128,11 @@ input,select,textarea{border-radius:14px}
 </style>
 <header><div class="in">
   <h1><img id="h-logo" alt="" width="40" height="40">Pacman <span id="h-prof">Evaluación y dietas</span></h1>
-  <div id="atajos"><a href="#evaluacion">📋 Evaluación</a><a href="#dietas">🥗 Dietas</a><a href="#rutinas">💪 Rutinas</a></div>
+  <div id="atajos"><a href="#evaluacion">📋 Evaluación</a><a href="#dietas">🥗 Dietas</a><a href="#rutinas">💪 Rutinas</a><a href="#servicios">🤝 Servicios</a></div>
   <span id="sync" title="">Conectando…</span><button id="ayuda" aria-label="Ayuda" title="¿Cómo se usa esta sección?">?</button>
   <nav id="nav">
-    <a href="#evaluacion">📋 Evaluación</a><a href="#clientes">👥 Clientes</a><a href="#dietas">🥗 Dietas</a><a href="#rutinas">💪 Rutinas</a><a href="#pro">🏆 Atletas Pro</a><a href="#aprende">📚 Información</a>
-    <details id="mas"><summary>☰ Más</summary><div><a href="#suplementos">💊 Suplementos</a><a href="#recetas">🍲 Recetas</a><a href="#alimentos">🍎 Alimentos</a><a href="#servicios">🤝 Tus servicios</a><a href="#negocio">💼 Negocio y cobros</a><a href="#precios">💰 Precios</a><a href="#archivos">🗂 Archivos</a><a href="#importar">📥 Importar</a><a href="#ajustes">⚙️ Ajustes</a></div></details>
+    <a href="#evaluacion">📋 Evaluación</a><a href="#clientes">👥 Clientes</a><a href="#dietas">🥗 Dietas</a><a href="#rutinas">💪 Rutinas</a><a href="#servicios">🤝 Servicios</a><a href="#pro">🏆 Atletas Pro</a><a href="#aprende">📚 Información</a>
+    <details id="mas"><summary>☰ Más</summary><div><a href="#suplementos">💊 Suplementos</a><a href="#recetas">🍲 Recetas</a><a href="#alimentos">🍎 Alimentos</a><a href="#negocio">💼 Negocio y cobros</a><a href="#precios">💰 Precios</a><a href="#archivos">🗂 Archivos</a><a href="#importar">📥 Importar</a><a href="#ajustes">⚙️ Ajustes</a></div></details>
   </nav>
 </div></header>
 <div id="estado"><div>Cargando tus datos…</div></div>
@@ -756,7 +757,7 @@ select.est{width:auto;padding:2px 6px;font-size:13px;margin-left:6px;border-radi
 <div id="toast" class="hide"></div>
 <div id="render"></div>
 
-<script>window.PACMAN_V=1798278430</script>
+<script>window.PACMAN_V=1798330897</script>
 <script src="lib/firebase.js"></script>
 <script src="lib/fluent.js"></script>
 <script src="lib/qrcode.js"></script>

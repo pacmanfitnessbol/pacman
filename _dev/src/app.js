@@ -7971,7 +7971,7 @@ function ruta() {
   const navv = { cliente: 'clientes', dieta: 'dietas', rutina: 'rutinas' }[v] || v;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
   $$('#atajos a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
-  $('#mas').classList.toggle('on', ['servicios', 'archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
+  $('#mas').classList.toggle('on', ['archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
   if (v !== 'dieta') ED = null;
   if (v !== 'rutina') RT = null;
   pintar(true); aplicarTitulos();

@@ -22,7 +22,7 @@ const { _electron: electron } = require('playwright');
   const cli = await w.evaluate(() => { const c = __p.S.clientes.plcli; return [c.protKg, c.ajuste, c.objetivo]; });
   await w.screenshot({ path: '/home/claude/canva/plan-top.png' });
   console.log(JSON.stringify(a), '|', nec2, '|', JSON.stringify(cli));
-  if (!a.hay || !a.kpi || !a.aviso || a.atajos !== 3) errs.push('falta la tarjeta del plan, los números o los atajos');
+  if (!a.hay || !a.kpi || !a.aviso || a.atajos !== 4) errs.push('falta la tarjeta del plan, los números o los atajos');
   if (a.nec === nec2) errs.push('el plan no recalculó');
   if (Math.abs(cli[0] - 1.7) > 0.01 || cli[1] !== -20 || cli[2] !== 'bajar') errs.push('no guardó el plan en la clienta');
   console.log('ERRS', errs); await app.close();
