@@ -6647,7 +6647,7 @@ function verCambios(d) {
 /* =================== 💰 NEGOCIO: cobros, clientas que se enfrían y resumen del mes =================== */
 // en la clienta: pago = { monto, cada: 'mes'|'quincena'|'semana'|'unico', vence: 'AAAA-MM-DD' } y pagos = [{ fecha, monto, medio, hasta }]
 const CICLOS = { mes: 'Cada mes', quincena: 'Cada 15 días', semana: 'Cada semana', unico: 'Pago único' };
-function masCiclo(f, cada) { const d = new Date(f + 'T12:00'); if (cada === 'semana') d.setDate(d.getDate() + 7); else if (cada === 'quincena') d.setDate(d.getDate() + 15); else d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 10); }
+function masCiclo(f, cada) { const d = new Date(f + 'T12:00'); if (cada === 'semana') d.setDate(d.getDate() + 7); else if (cada === 'quincena') d.setDate(d.getDate() + 15); else { const dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } return d.toISOString().slice(0, 10); }
 function estadoPago(c) {
   const p = c.pago; if (!p || !+p.monto) return { k: 'sin', txt: 'Sin plan de pago', ord: 4 };
   if (p.cada === 'unico' && (c.pagos || []).length) return { k: 'ok', txt: 'Pagado (pago único)', ord: 3 };
@@ -6689,7 +6689,7 @@ function planPago(cid) {
     <div class="row" style="margin-top:12px"><button class="pri" id="pp-ok">💾 Guardar</button><button data-cerrar>Cancelar</button></div>`);
   m.onclick = async e => { const b = e.target.closest('[data-pdel]'); if (!b) return; const pg = [...(c.pagos || [])]; pg.splice(+b.dataset.pdel, 1); await put('clientes', { ...S.clientes[cid], pagos: pg }); cerrar(); planPago(cid); };
   m.querySelector('#pp-ok').onclick = async () => {
-    const monto = +m.querySelector('#pp-m').value || 0; if (monto) setCfg({ montoBase: monto });
+    const monto = +m.querySelector('#pp-m').value || 0; if (monto < 0) return toast('El monto no puede ser negativo.'); if (monto) setCfg({ montoBase: monto });
     await put('clientes', { ...S.clientes[cid], tel: m.querySelector('#pp-t').value.trim(), pago: { monto, cada: m.querySelector('#pp-c').value, vence: m.querySelector('#pp-v').value || C.hoy() } });
     cerrar(); toast('✅ Plan de pago guardado'); pintar();
   };
@@ -6703,7 +6703,8 @@ function registrarPago(cid) {
   let medio = 'QR'; m.querySelector('#rp-md').onclick = e => { const b = e.target.closest('[data-md]'); if (!b) return; medio = b.dataset.md; m.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('pri', x === b)); };
   m.querySelector('#rp-ok').onclick = async () => {
     const c0 = S.clientes[cid], p = c0.pago, base = diasEntre(p.vence || C.hoy(), C.hoy()) > 31 ? C.hoy() : (p.vence || C.hoy()), vence = p.cada === 'unico' ? p.vence : masCiclo(base, p.cada);
-    const pg = [...(c0.pagos || []), { fecha: m.querySelector('#rp-f').value || C.hoy(), monto: +m.querySelector('#rp-m').value || p.monto, medio, hasta: vence }];
+    const monto = +m.querySelector('#rp-m').value || 0; if (!(monto > 0)) return toast('Pon un monto mayor a 0.');
+    const pg = [...(c0.pagos || []), { fecha: m.querySelector('#rp-f').value || C.hoy(), monto, medio, hasta: vence }];
     await put('clientes', { ...c0, pagos: pg, pago: { ...p, vence } }); cerrar(); toast(`✅ Pago guardado. Próximo cobro: ${fmtF(vence)}`); pintar();
   };
 }
@@ -7971,7 +7972,7 @@ function ruta() {
   const navv = { cliente: 'clientes', dieta: 'dietas', rutina: 'rutinas' }[v] || v;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
   $$('#atajos a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + navv));
-  $('#mas').classList.toggle('on', ['archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
+  $('#mas').classList.toggle('on', ['negocio', 'archivos', 'suplementos', 'recetas', 'alimentos', 'precios', 'importar', 'ajustes'].includes(navv)); $('#mas').open = false;
   if (v !== 'dieta') ED = null;
   if (v !== 'rutina') RT = null;
   pintar(true); aplicarTitulos();
