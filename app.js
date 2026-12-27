@@ -4889,6 +4889,11 @@ const itemNdeClon = it => it.fid ? itemN(it) : { kcal: +it.k || 0, p: +it.p || 0
 const DIAS_LS = [['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'], ['viernes', 'Viernes'], ['sabado', 'Sábado']];
 function diasQueFaltan(nombres) { const usados = new Set(); for (const n of nombres) { const t = C.norm(n); DIAS_LS.forEach(([k]) => { if (new RegExp('\\b' + k).test(t)) usados.add(k); }); const r = t.match(/(lunes|martes|miercoles|jueves|viernes|sabado)\s*(?:a|al|hasta|-)\s*(lunes|martes|miercoles|jueves|viernes|sabado)/); if (r) { const ks = DIAS_LS.map(x => x[0]); for (let i = ks.indexOf(r[1]); i <= ks.indexOf(r[2]) && i >= 0; i++) usados.add(ks[i]); } }
   if (!usados.size) return ''; const f = DIAS_LS.filter(([k]) => !usados.has(k)).map(x => x[1]); return f.length ? f.length === 1 ? f[0] : f.slice(0, -1).join(', ') + ' y ' + f[f.length - 1] : ''; }
+// «… ó», «… ó.», «… (ó)», «… /» al final de la línea: lo que sigue es OTRA OPCIÓN (se come una cosa u otra, nunca las dos)
+const ALT_FIN = /(?:[\s(\/.,;]+(?:y\s*\/\s*)?(?:o|ó|ò|u)[\s).,;:…]*|\s*\/[\s.]*)$/i, ALT_INI = /^[\s(]*(?:o|ó|ò)[\s).:,]+(?=\S)/i, ALT_SOLO = /^[\s(\/]*(?:o|ó|ò)?[\s)\/.,:;]*$/i;
+const sinAltFin = t => String(t).replace(ALT_FIN, '').trim();
+// dietas guardadas antes: si la línea siguiente está marcada como otra opción y se perdió la «ó», se la devuelve
+function devolverO(comidas) { for (const c of comidas || []) (c.items || []).forEach((it, k, L) => { const sig = L[k + 1]; if (sig?.alt === 1 && !ALT_INI.test(sig.texto || '') && !ALT_FIN.test(it.texto || it.n || '')) it.texto = (it.texto || it.n) + ' ó'; }); return comidas; }
 function clonarTalCual(texto) {
   const foods = alimentos(), comidas = [], notas = [], revisar = []; let cur = null, receta = null;
   const PASO_RE = /^(y\s+|luego\s+|despu[eé]s\s+|finalmente\s+)?(poner|pon|ponga|mezcla|mezclar|licua|licuar|bate|batir|hornea|hornear|cocina|cocinar|agrega|agregar|a[nñ]ade|a[nñ]adir|coloca|colocar|lleva|llevar|deja|dejar|sirve|servir|refrigera|refrigerar|calienta|calentar|prepara|preparar|corta|cortar|pica|picar|incorpora|incorporar|vierte|verter|unta|untar|espolvorea|decora|decorar|retira|retirar|enfr[ií]a|enfriar|en una licuadora|en un bol|en un recipiente|en una sart[eé]n)\b/i;
@@ -4929,10 +4934,13 @@ function clonarTalCual(texto) {
     const nn = C.norm(linea).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' '), cont = idx.filter(x => nn.includes(x.k.replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' '))).sort((a, b) => b.k.length - a.k.length)[0];
     if (/^nota\b|^indicaci|^recomendaci/.test(n) || (NOTA_RE.test(n) && !/\d+\s*(g|gr|gramos|ml|unidad|taza|vaso|scoop|rebanada|cuchar)/.test(n)) || (!cont && linea.length > 55 && /\+/.test(linea))) { notas.push(linea); continue; }
     // «sopa … ó» + «guiso …»: la segunda es otra opción, no se suma
-    if (altSig) { altSig = /\s(o|ó)\s*$/i.test(linea); cur.items.push({ fid: '', n: linea, texto: linea, g: 0, k: 0, p: 0, ch: 0, f: 0, alt: 1 }); continue; }
-    altSig = /\s(o|ó)\s*$/i.test(linea);
-    const it = clLinea(linea.replace(/\s(o|ó)\s*$/i, ''), foods, idx, recetas, sup);
-    if (it) cur.items.push({ ...it, calc: 1 });
+    if (cur.items.length && ALT_SOLO.test(linea) && /[oóò\/]/i.test(linea)) { const p = cur.items[cur.items.length - 1]; p.texto = sinAltFin(p.texto || p.n) + ' ó'; altSig = true; continue; }
+    if (cur.items.length && ALT_INI.test(linea)) altSig = true;
+    if (altSig) { altSig = ALT_FIN.test(linea); if (altSig) linea = sinAltFin(linea) + ' ó'; cur.items.push({ fid: '', n: linea, texto: linea, g: 0, k: 0, p: 0, ch: 0, f: 0, alt: 1 }); continue; }
+    altSig = ALT_FIN.test(linea);
+    const it = clLinea(altSig ? sinAltFin(linea) : linea, foods, idx, recetas, sup);
+    if (altSig) linea = sinAltFin(linea) + ' ó'; // la «ó» NUNCA se borra: sin ella la persona comería las dos cosas
+    if (it) cur.items.push({ ...it, ...(altSig ? { texto: linea } : {}), calc: 1 });
     else { cur.items.push({ fid: '', n: linea, texto: linea, g: 0, k: 0, p: 0, ch: 0, f: 0 }); if (/[a-z]{3}/.test(n)) revisar.push(`${linea} (sin calorías)`); }
   }
   cerrarReceta();
@@ -5843,7 +5851,7 @@ function nutRegla(n) {
 function nutItem(it) {
   if (it.calc && it.fid) return { ...itemN(it), src: 'calc' };
   if (!it.fid && (it.receta || it.cero || it.alt)) { const q = (+it.g || 0) / 100; return { kcal: (+it.k || 0) * q, p: (+it.p || 0) * q, ch: (+it.ch || 0) * q, f: (+it.f || 0) * q, src: 'calc' }; }
-  const t = it.texto || it.n || '', n0 = String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(), en = nutEnsalada(n0); if (en) return en;
+  const t = sinAltFin(it.texto || it.n || ''), n0 = String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(), en = nutEnsalada(n0); if (en) return en;
   const n = n0, partes = n.split('+').map(x => x.trim()).filter(Boolean);
   { const r = nutRegla(n); if (r) return { ...r, src: 'regla' }; }
   const k = hnKey(t), c = hn()[k]; if (c) return { ...c, src: 'ia' };
@@ -5938,6 +5946,10 @@ function leerHoja(texto) {
     b.nComidas = b.comidas.length;
   }
   try { sacarRecetas(info); info.bloques.forEach(b => { b.nComidas = b.comidas.length; b.fuentes = b.comidas.flatMap(cm => cm.items).map(nutItem).map(x => x.src); }); } catch (e) {}
+  // revisión: cada línea del original tiene que estar en la dieta armada, con las mismas palabras
+  { const pl = x => ' ' + String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+    info.perdidas = []; for (const b of info.bloques) { const todo = pl([b.nombre, b.notas, ...b.comidas.flatMap(c => [c.nombre, ...c.items.map(i => (i.texto || i.n) + ' |')]), ...info.bloques.map(x => x.notas), ...info.notas, info.libre].join(' ')), tl = todo.replace(/ /g, '');
+      for (const { t } of b.lineas) { if (/^prot\s*:/i.test(t) || DIA_RE.test(t) || CABECERA_COMIDA.test(t)) continue; const p = pl(t); if (p.trim() && !tl.includes(p.replace(/ /g, ''))) info.perdidas.push(t); } } }
   info.principal = info.bloques.slice().sort((a, b) => b.nComidas - a.nComidas)[0] || null;
   return info;
 }
@@ -6098,7 +6110,7 @@ function fotoDe(M, mias, usados) {
   return a && (!b || a.sc >= b.sc) ? a : b;
 }
 // si una línea empieza con «ó…», es la otra opción de la línea de arriba
-function unirOpciones(cm) { const L = []; for (const it of cm.items) { const t = String(it.texto || it.n || ''); if (L.length && (/^\s*[oóOÓ](?:\s|$)/.test(t) || /\s[oóOÓ]\s*$|\/\s*$/.test(L[L.length - 1].texto))) L[L.length - 1] = { texto: L[L.length - 1].texto.replace(/\s+[oóOÓ]\s*$|\s*\/\s*$/, '') + ' o ' + t.replace(/^\s*[oóOÓ](?:\s+|$)/, '') }; else L.push({ texto: t }); } return { nombre: cm.nombre, items: L }; }
+function unirOpciones(cm) { const L = []; for (const it of cm.items) { const t = String(it.texto || it.n || ''), p = L[L.length - 1]; if (p && (it.alt === 1 || ALT_INI.test(t) || ALT_FIN.test(p.texto))) p.texto = sinAltFin(p.texto) + ' o ' + t.replace(ALT_INI, ''); else L.push({ texto: t }); } return { nombre: cm.nombre, items: L }; }
 // f.partes = [[foto, foto…], [foto]]: dentro de una parte son OPCIONES (se dibujan con «ó»); partes distintas se comen juntas
 function elegirFoto(cm, mias = new Set(), usados = new Set()) {
   cm = unirOpciones(cm);
@@ -6152,12 +6164,12 @@ const opcionesDe = t => t.split(/\s+[ou]\s+(?:u\s+)?|(?<=[a-z)])\s*\/\s*(?:o\s+)
 const ENVASE = ['licuado', 'sopa', 'taco', 'waffle', 'sandwich', 'galleta', 'pan', 'yogur', 'leche', 'gelatina'];
 // devuelve [[tags opción 1], [tags opción 2], …] solo si de verdad son comidas distintas («sopa de pollo/verduras» es UNA sopa)
 function alternativas(t, hayProt) {
-  const O = []; let a = null;
+  const O = []; let a = null, ult = null;
   for (const o of opcionesDe(t)) { const T = tagsLinea(o), m = T.find(g => esProt(g)) || T.find(g => ENVASE.includes(g)) || T.find(g => esCarb(g)) || T.find(g => SEGUNDA.includes(g) || g === 'ensalada' || g === 'brocoli');
     if (!m) { if (!O.length) return []; continue; }
     if (hayProt && !esProt(m) && !esCarb(m) && !ENVASE.slice(0, 5).includes(m)) { if (!O.length) return []; continue; }
-    if (!a) a = m; else if (ENVASE.includes(a) && !ENVASE.includes(m) && !/^(?:\d|una?\b|medi[ao]\b)/.test(o)) continue;
-    if (!O.some(x => x.m === m)) O.push({ m, T }); }
+    if (!a) a = m; else if (ENVASE.includes(ult) && !ENVASE.includes(m) && !/^(?:\d|una?\b|medi[ao]\b)/.test(o)) continue;
+    ult = m; if (!O.some(x => x.m === m)) O.push({ m, T }); }
   return O.length > 1 ? O.slice(0, 3) : [];
 }
 // lee UNA línea («150 gr de papaya ó 2 rodajas de piña») → qué comida es
@@ -6230,6 +6242,7 @@ function htmlRevision() {
   const sin = r.fotos.filter(x => !x.f), ok = r.fotos.length - sin.length;
   const sug = [...new Set(sin.map(x => x.tags.filter(g => g !== 'fruta').join(' con ').replace(/ con ([^ ]+)$/, ' y $1')).filter(Boolean))];
   return `<div class="card" style="margin:0 0 10px;padding:10px 12px;border-left:5px solid ${sin.length || r.faltan.length ? '#f08c00' : '#2b8a3e'};font-size:14px"><b>✔ Revisé la dieta antes de mostrártela</b><br>
+    ${r.perdidas ? (r.perdidas.length ? `<b style="color:#c92a2a">🛑 Antes de enviar, mira estas líneas: no quedaron igual que en tu original: ${r.perdidas.slice(0, 6).map(x => `«${esc(x)}»`).join(' · ')}</b><br>` : '✅ Comparé con tu original: todas las líneas están completas, con sus «ó»<br>') : ''}
     ${ok ? `✅ ${ok} comida${ok > 1 ? 's' : ''} con foto de lo que escribiste (${r.fotos.filter(x => x.f).map(x => `${esc(x.c)}: ${esc(x.f.nom || '')}${x.f.fuente === 'tuya' ? ' (tu foto)' : ''}`).join(' · ')})<br>` : ''}
     ${sin.length ? `🍽 ${sin.length} con un plato neutro porque no tengo foto de eso (${sin.map(x => esc(x.c)).join(', ')}). Sube en «📸 Mis fotos de comidas» una foto llamada: ${sug.map(x => `<b>«${esc(x)}»</b>`).join(', ')}<br>` : ''}
     ${r.faltan.length ? `⚠️ Sin calorías: ${r.faltan.slice(0, 6).map(esc).join(' · ')}` : '✅ Todas las líneas tienen sus calorías'}</div>`;
@@ -6239,7 +6252,8 @@ async function imagenElegante(info, cid) {
   if (!info.bloques.some(b => b.comidas.some(cm => cm.items.length))) throw new Error('La hoja todavía no tiene comidas con alimentos: escribe o dicta la dieta antes de enviarla.');
   sacarRecetas(info);
   if (iaLista()) { try { toast('🤖 Calculando calorías con la IA de Google…', 9000); const n = await Promise.race([iaNutHoja(info), new Promise(r => setTimeout(() => r(-1), 25000))]); if (n) info.bloques.forEach(b => { b.tot = C.sumar(b.comidas.flatMap(c => c.items).map(nutItem)); }); } catch (e) {} }
-  const rev = { fotos: [], faltan: [] };
+  info.bloques.forEach(b => devolverO(b.comidas));
+  const rev = { fotos: [], faltan: [], perdidas: info.perdidas || null };
   info.bloques.forEach(b => { const usados = new Set(), mias = new Set(); b.comidas.forEach(cm => { if (/entreno/i.test(cm.nombre) && !cm.num) return; cm.foto = elegirFoto(cm, mias, usados); cm.tags = [...tagsComida(cm).T];
     rev.fotos.push({ b: b.titulo, c: cm.nombre, f: cm.foto, tags: [...tagsComida(cm).T] });
     for (const it of cm.items) { const n = nutItem(it); if (n.src === 'falta' && !SUPL_RE.test(it.texto || '')) rev.faltan.push(it.texto || it.n); } }); });
@@ -8102,5 +8116,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { devolverO, elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }
