@@ -255,3 +255,12 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 
 ## 2026-12-26 · 🤝 Servicios a la vista (pedido de Rodrigo) · v1798330897
 - «🤝 Servicios» salió de ☰ Más: ahora está en los atajos grandes de arriba (junto a Evaluación, Dietas y Rutinas) y en la barra principal. En celular (≤520 px) los 4 atajos usan letra 12,5 px para que entren en una línea a 412 px. test-plan ahora espera 4 atajos.
+
+## 2026-12-27 · Revisión diaria automática · v1798364459
+- Revisado: `node --check` de los 7 .js de _dev/src (todo bien); `probar.sh` antes de tocar nada (después de `build.sh`): TODAS LAS PRUEBAS OK; revisión del código de 💼 Negocio y cobros y 🤝 Tus servicios; el sitio no se pudo abrir desde aquí (red bloqueada), pero el despliegue de GitHub Pages del commit 93e7400 salió «success» y version.json en main muestra 1798364459.
+- Arreglos:
+  1. masCiclo (cobro «Cada mes»): un cobro del 31-ene pasaba al 03-mar (JavaScript desborda el mes); ahora queda en el último día del mes siguiente (28/29-feb, 30-abr…).
+  2. Negocio: «Registrar pago» y «Plan de pago» aceptaban montos negativos; ahora piden un monto mayor a 0 (o no negativo en el plan).
+  3. Menú ☰ Más: al estar en 💼 Negocio y cobros no se marcaba como activo; se agregó 'negocio' a la lista.
+- Novedades: JISSN 2026, revisión de 23 investigadores sobre mitos del entrenamiento y la nutrición en mujeres (proteína ≈1,6-1,9 g/kg igual que los hombres; no hace falta dieta ni rutina distinta por fase del ciclo; si hay más hambre en la fase lútea, comer más; ayunos largos aumentan el riesgo de baja disponibilidad de energía; hierro solo si la ferritina está baja). JISSN 2026, ensayo 2×3 en mujeres de mediana edad y mayores: pesas solas vs pesas + cardio con tres metas de proteína (ficha en PubMed 42735207); estudio hermano en Eur J Nutr (sep-2026) revisa riñón, hígado y lípidos con esas proteínas.
+- Ideas pendientes (para Rodrigo): mensaje «Mitos y verdades para mujeres que entrenan» en el Boletín; aviso de hambre en fase lútea para ajustar la dieta sin culpa; decidir si en pantalla se dice «IMC» en vez de «BMI» (hoy aparece BMI en varias tablas, como en su ficha).
