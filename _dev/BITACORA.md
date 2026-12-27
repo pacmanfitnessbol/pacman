@@ -270,3 +270,6 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - Más de 40 fotos nuevas en `platos/` (créditos en `platos/CREDITOS.txt`: no borrar). Sin emojis: si no hay foto se usa un plato neutro.
 - Vale para toda dieta subida, dictada o armada. Prueba: `test-fotos.js`.
 - «o», «ó» y «/» entre dos comidas distintas: las fotos salen con una «ó» en medio (`alternativas`, `fotosComida`). «Sopa de pollo/verduras» es una sola sopa. Lo que se come junto no lleva «ó».
+- 🛑 Error grave corregido: la «ó» al final de una línea («1 sopa ó.» y abajo la carne) se borraba del texto clonado; la persona podía comer las dos cosas. Ahora se conserva y se resalta (`ALT_FIN`, `devolverO`), también «ó» suelta, «(ó)», «/» o al inicio de la línea, y la segunda opción no suma calorías. NUNCA quitar palabras de la dieta del coach.
+- Revisión automática: `info.perdidas` compara cada línea del original con la dieta armada y avisa en rojo antes de enviar.
+- Piña: foto entera, fácil de reconocer en pequeño.
