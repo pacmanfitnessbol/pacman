@@ -273,3 +273,12 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - 🛑 Error grave corregido: la «ó» al final de una línea («1 sopa ó.» y abajo la carne) se borraba del texto clonado; la persona podía comer las dos cosas. Ahora se conserva y se resalta (`ALT_FIN`, `devolverO`), también «ó» suelta, «(ó)», «/» o al inicio de la línea, y la segunda opción no suma calorías. NUNCA quitar palabras de la dieta del coach.
 - Revisión automática: `info.perdidas` compara cada línea del original con la dieta armada y avisa en rojo antes de enviar.
 - Piña: foto entera, fácil de reconocer en pequeño.
+
+## 2026-12-28 · Revisión diaria automática · v1798451482
+- Revisado: `node --check` de los 7 .js de _dev/src (todo bien); `probar.sh` antes de tocar nada (después de `build.sh`): TODAS LAS PRUEBAS OK; revisión del código nuevo de las fotos de la dieta y la «ó» entre opciones (ALT_FIN, opcionesDe, tagsLinea); el sitio no se pudo abrir desde aquí (WebFetch necesitaba permiso), pero el despliegue de GitHub Pages del commit eba6868 salió «success» y version.json en main muestra 1798451482.
+- Arreglos:
+  1. 🛑 Dieta subida: una línea que terminaba en «1 u» (1 unidad, p. ej. «Pan integral 1 u») se tomaba como «u» de opción: el texto cambiaba a «Pan integral 1 ó» y la comida de abajo quedaba como otra opción sin sumar calorías. Ahora la «u» después de un número es «unidad» (ALT_FIN con `(?<![\d½¼¾][\s.,]*)`).
+  2. Fotos y recetas: «2 u de pan integral» se cortaba en la «u» y quedaba sin foto de pan; ahora `opcionesDe` y la búsqueda de recetas no cortan en la «u» que va después de un número.
+  - test-fotos prueba los dos casos (datos inventados).
+- Novedades: JISSN oct-2026 (21 atletas mujeres de élite universitarias): proteína de leche 30 min antes de dormir no empeoró el sueño ni la recuperación (≈7,5 h de sueño con todas las bebidas). JISSN may-2026, meta-análisis de 7 ensayos (608 mujeres posmenopáusicas): la creatina sumó ≈370 g de masa magra y 6-8 % más fuerza en prensa, solo junto con pesas. JISSN 2026, revisión de suplementos para ciclismo: la evidencia más fuerte está en el grupo A del Instituto Australiano del Deporte (cafeína, carbos, nitratos, bicarbonato…).
+- Ideas pendientes (para Rodrigo): en el Boletín, nota «proteína antes de dormir: no quita el sueño» para atletas; en Revisar dieta, mostrar «unidades» (u) junto a los gramos para que se lea claro; en Mujeres 50+, recordar que la fuerza es la base (cualquier suplemento solo suma con pesas y lo decide su médico).
