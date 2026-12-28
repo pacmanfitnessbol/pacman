@@ -4889,8 +4889,8 @@ const itemNdeClon = it => it.fid ? itemN(it) : { kcal: +it.k || 0, p: +it.p || 0
 const DIAS_LS = [['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'], ['viernes', 'Viernes'], ['sabado', 'Sábado']];
 function diasQueFaltan(nombres) { const usados = new Set(); for (const n of nombres) { const t = C.norm(n); DIAS_LS.forEach(([k]) => { if (new RegExp('\\b' + k).test(t)) usados.add(k); }); const r = t.match(/(lunes|martes|miercoles|jueves|viernes|sabado)\s*(?:a|al|hasta|-)\s*(lunes|martes|miercoles|jueves|viernes|sabado)/); if (r) { const ks = DIAS_LS.map(x => x[0]); for (let i = ks.indexOf(r[1]); i <= ks.indexOf(r[2]) && i >= 0; i++) usados.add(ks[i]); } }
   if (!usados.size) return ''; const f = DIAS_LS.filter(([k]) => !usados.has(k)).map(x => x[1]); return f.length ? f.length === 1 ? f[0] : f.slice(0, -1).join(', ') + ' y ' + f[f.length - 1] : ''; }
-// «… ó», «… ó.», «… (ó)», «… /» al final de la línea: lo que sigue es OTRA OPCIÓN (se come una cosa u otra, nunca las dos)
-const ALT_FIN = /(?:[\s(\/.,;]+(?:y\s*\/\s*)?(?:o|ó|ò|u)[\s).,;:…]*|\s*\/[\s.]*)$/i, ALT_INI = /^[\s(]*(?:o|ó|ò)[\s).:,]+(?=\S)/i, ALT_SOLO = /^[\s(\/]*(?:o|ó|ò)?[\s)\/.,:;]*$/i;
+// «… ó», «… ó.», «… (ó)», «… /» al final de la línea («1 u» = 1 unidad, NO es opción): lo que sigue es OTRA OPCIÓN (se come una cosa u otra, nunca las dos)
+const ALT_FIN = /(?:[\s(\/.,;]+(?:y\s*\/\s*)?(?:o|ó|ò)[\s).,;:…]*|(?<![\d½¼¾][\s.,]*)[\s(\/.,;]+u[\s).,;:…]*|\s*\/[\s.]*)$/i, ALT_INI = /^[\s(]*(?:o|ó|ò)[\s).:,]+(?=\S)/i, ALT_SOLO = /^[\s(\/]*(?:o|ó|ò)?[\s)\/.,:;]*$/i;
 const sinAltFin = t => String(t).replace(ALT_FIN, '').trim();
 // dietas guardadas antes: si la línea siguiente está marcada como otra opción y se perdió la «ó», se la devuelve
 function devolverO(comidas) { for (const c of comidas || []) (c.items || []).forEach((it, k, L) => { const sig = L[k + 1]; if (sig?.alt === 1 && !ALT_INI.test(sig.texto || '') && !ALT_FIN.test(it.texto || it.n || '')) it.texto = (it.texto || it.n) + ' ó'; }); return comidas; }
@@ -4902,7 +4902,7 @@ function clonarTalCual(texto) {
   const LS = String(texto).split('\n').map(l => l.replace(/\s+/g, ' ').trim().replace(/^-?\d{8,}(?=\D)/, '').replace(/^-?\d+(?=\p{Lu}\p{Ll})/u, '').trim()).filter(Boolean); let grupo = null;
   // recetas del documento que otras líneas usan («2 waffles de verdura» → receta «Panqueque de verduras»): se calculan aparte
   const RC = clRecetas(LS, foods, idx, PASO_RE), saltar = new Set(RC.usadas);
-  const recetas = RC.recetas.filter(r => LS.some((l, i) => !RC.recetas.some(o => o.lineas.includes(i)) && (` ${clKeyReceta(l.split(/\s+(?:o|ó|u)\s+/i)[0])} `).includes(` ${r.key} `)));
+  const recetas = RC.recetas.filter(r => LS.some((l, i) => !RC.recetas.some(o => o.lineas.includes(i)) && (` ${clKeyReceta(l.split(/\s+(?:o|ó|(?<![\d½¼¾]\s+)u)\s+/i)[0])} `).includes(` ${r.key} `)));
   for (const r of recetas) r.lineas.forEach(i => saltar.add(i));
   for (const r of RC.recetas) if (!recetas.includes(r)) r.lineas.forEach(i => saltar.delete(i));
   const sup = [], cabecera = []; let altSig = false;
@@ -6160,7 +6160,7 @@ const grupos = (t, G) => new Set(G.filter(([, re]) => re.test(t)).map(([k]) => k
 const IGNORAR_LINEA = /^\s*[\d/.,]*\s*(?:tazas?|vasos?)?\s*(?:de\s+)?(?:te|mate|cafe|infusion|agua|flor de jamaica)\b/, CONDIMENTO = /aceite|vinagre|estevia|canela|\bsal\b|limon/;
 const ESPECIFICAS = ['papaya', 'pina', 'melon', 'manzana', 'platano', 'frutilla', 'naranja', 'sandia', 'kiwi', 'mango', 'uva', 'durazno'];
 // «papaya ó 2 rodajas de piña», «pollo/trucha», «quinua o arroz» → las opciones por separado
-const opcionesDe = t => t.split(/\s+[ou]\s+(?:u\s+)?|(?<=[a-z)])\s*\/\s*(?:o\s+)?(?=[a-z\d])/).map(x => x.trim()).filter(Boolean);
+const opcionesDe = t => t.split(/\s+(?:o|(?<![\d½¼¾]\s+)u)\s+(?:u\s+)?|(?<=[a-z)])\s*\/\s*(?:o\s+)?(?=[a-z\d])/).map(x => x.trim()).filter(Boolean);
 const ENVASE = ['licuado', 'sopa', 'taco', 'waffle', 'sandwich', 'galleta', 'pan', 'yogur', 'leche', 'gelatina'];
 // devuelve [[tags opción 1], [tags opción 2], …] solo si de verdad son comidas distintas («sopa de pollo/verduras» es UNA sopa)
 function alternativas(t, hayProt) {
