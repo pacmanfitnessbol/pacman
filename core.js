@@ -126,7 +126,8 @@
       o.masaGrasa = peso * o.grasa / 100;
       o.magra = peso - o.masaGrasa;
       o.metaGrasa = num(cli.metaGrasa) ?? (sexo === 'H' ? 15 : 24);
-      o.pesoMeta = o.magra / (1 - o.metaGrasa / 100);
+      o.pesoMeta = o.metaGrasa > 0 && o.metaGrasa < 70 ? o.magra / (1 - o.metaGrasa / 100) : null;
+      if (o.pesoMeta == null) o.avisos.push('La meta de % graso no es válida: anota un número entre 5 y 50.');
     }
     o.icc = num(ev.cintura) && num(ev.gluteo) ? num(ev.cintura) / num(ev.gluteo) : null;
     o.ice = num(ev.cintura) && est ? num(ev.cintura) / (est * 100) : null;

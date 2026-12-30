@@ -1638,13 +1638,13 @@ $('#ed-addcomida').onclick = () => { ED.dias[DIA].comidas.push({ nombre: 'Nueva 
 $('#ed-compras').onclick = () => { if (ED) verListaCompras(ED); };
 $('#ed-equiv').onclick = () => { if (ED) verCambios(ED); };
 $('#ed-borrar').onclick = async () => { if (await confirmar('Eliminar dieta', `Se eliminará «${ED.titulo || 'Dieta'}».`)) { const cid = ED.cid; await del('dietas', ED.id); ED = null; ir(cid ? 'c-' + cid : 'dietas'); } };
-$('#ed-dias').addEventListener('click', e => {
+$('#ed-dias').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.dia) { DIA = +b.dataset.dia; renderEditor(); return; }
   const a = b.dataset.acc;
   if (a === 'adddia') { ED.dias.push({ nombre: 'Opción ' + (ED.dias.length + 1), comidas: ED.dias[DIA].comidas.map(c => ({ nombre: c.nombre, items: [] })) }); DIA = ED.dias.length - 1; }
   if (a === 'dupdia') { const d = JSON.parse(JSON.stringify(ED.dias[DIA])); d.nombre += ' (copia)'; ED.dias.splice(DIA + 1, 0, d); DIA++; }
-  if (a === 'deldia') { ED.dias.splice(DIA, 1); DIA = Math.max(0, DIA - 1); }
+  if (a === 'deldia') { const d = ED.dias[DIA], n = d.comidas.reduce((t, c) => t + c.items.length, 0); if (n && !await confirmar('Quitar día', `Se quitará «${d.nombre || 'Día ' + (DIA + 1)}» con sus ${n} alimentos.`, 'Quitar')) return; ED.dias.splice(DIA, 1); DIA = Math.max(0, DIA - 1); }
   if (a === 'rendia') {
     const m = modal(`<h3>Nombre del día u opción</h3><input id="m-n" value="${esc(ED.dias[DIA].nombre)}" placeholder="Ej. Lunes y jueves"><div class="row" style="margin-top:12px"><button class="pri" id="m-ok">Guardar</button><button data-cerrar>Cancelar</button></div>`);
     const ok = () => { ED.dias[DIA].nombre = m.querySelector('#m-n').value.trim() || ED.dias[DIA].nombre; cerrar(); marcar(); renderEditor(); };
@@ -3995,13 +3995,13 @@ $('#rt-cli').onchange = e => {
 $('#rt-objs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; RT.objetivo = b.textContent; $('#rt-obj').value = RT.objetivo; rmarcar(); });
 $('#rt-durs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; RT.duracion = +b.dataset.d; $('#rt-dur').value = RT.duracion; rmarcar(); renderRutina(); });
 $('#rt-volver').onclick = () => history.length > 1 ? history.back() : ir('rutinas');
-$('#rt-dias').addEventListener('click', e => {
+$('#rt-dias').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rdia) { RDIA = +b.dataset.rdia; renderRutina(); return; }
   const a = b.dataset.racc;
   if (a === 'add') { RT.dias.push({ nombre: 'Día ' + (RT.dias.length + 1), items: [] }); RDIA = RT.dias.length - 1; }
   if (a === 'dup') { const d = JSON.parse(JSON.stringify(RT.dias[RDIA])); d.nombre += ' (copia)'; RT.dias.splice(RDIA + 1, 0, d); RDIA++; }
-  if (a === 'del') { RT.dias.splice(RDIA, 1); RDIA = Math.max(0, RDIA - 1); }
+  if (a === 'del') { const d = RT.dias[RDIA], n = d.items.filter(x => x.tipo === 'ej').length; if (n && !await confirmar('Quitar día', `Se quitará «${d.nombre || 'Día ' + (RDIA + 1)}» con sus ${n} ejercicios.`, 'Quitar')) return; RT.dias.splice(RDIA, 1); RDIA = Math.max(0, RDIA - 1); }
   if (a === 'ren') {
     const m = modal(`<h3>Nombre del día</h3><input id="m-n" value="${esc(RT.dias[RDIA].nombre)}" placeholder="Ej. Día 3 y 6 — Pierna"><div class="row" style="margin-top:12px"><button class="pri" id="m-ok">Guardar</button><button data-cerrar>Cancelar</button></div>`);
     const ok = () => { RT.dias[RDIA].nombre = m.querySelector('#m-n').value.trim() || RT.dias[RDIA].nombre; cerrar(); rmarcar(); renderRutina(); };
