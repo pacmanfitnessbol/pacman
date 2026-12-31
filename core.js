@@ -75,7 +75,7 @@
     let e = b.getFullYear() - a.getFullYear();
     const m = b.getMonth() - a.getMonth();
     if (m < 0 || (m === 0 && b.getDate() < a.getDate())) e--;
-    return e;
+    return isFinite(e) && e >= 0 && e <= 110 ? e : null; // fecha futura o mal escrita: sin edad (no «NaN» ni negativa)
   }
   function hoy() {
     const d = new Date();

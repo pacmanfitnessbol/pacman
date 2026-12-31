@@ -3019,6 +3019,7 @@ function leerFechaTxt(t) {
   if (!m) return null;
   let [, dd, mm, yy] = m; yy = +yy; if (yy < 100) yy += yy > (new Date().getFullYear() % 100) ? 1900 : 2000;
   if (+mm < 1 || +mm > 12 || +dd < 1 || +dd > 31) return null;
+  if (yy < 1900 || yy > 2100 || +dd > new Date(yy, +mm, 0).getDate()) return null; // año de 3 cifras o 31/02: fecha imposible
   return `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 const fechaTxt = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
@@ -3227,7 +3228,7 @@ function nuevaClientaRapida(alCrear, pre = {}) {
   b.querySelector('#m-ok').onclick = () => {
     const nom = b.querySelector('#nc-nom').value.trim(), ape = b.querySelector('#nc-ape').value.trim(), ft = b.querySelector('#nc-fn').value.trim(), fn = leerFechaTxt(ft);
     if (!nom) return toast('Escribe el nombre');
-    if (ft && !fn) return toast('La fecha debe ser así: 08/02/1987');
+    if (ft && (!fn || C.edadEn(fn) == null)) return toast(fn ? 'Revisa la fecha de nacimiento: no puede ser futura' : 'La fecha debe ser así: 08/02/1987');
     const c = { id: nid(), nom, ape, nombre: `${nom} ${ape}`.trim(), fnac: fn || '', tel: b.querySelector('#nc-tel').value.trim(), sexo, dias: dias || null, objetivo: 'bajar', ajuste: -15, factor: 1.2, protKg: 1.6, comidas: 5, grasaKcal: 25, formula: 'iom', creado: C.hoy() };
     put('clientes', c); cerrar(); alCrear(c);
   };
@@ -4169,7 +4170,7 @@ function guardarSaludTexto(c, txt) { c.salud = { ...(c.salud || {}), texto: txt,
 $('#er-ficha').addEventListener('input', e => {
   const t = e.target, c = S.clientes[ER.cid];
   if (t.dataset.salud != null && c) return guardarSaludTexto(c, t.value);
-  if (t.dataset.fnac != null && c) { mascaraFecha(t); const f = leerFechaTxt(t.value); if (f) { c.fnac = f; guardarFichaD(c); $('#er-edad').textContent = C.edadEn(f) + ' años'; erCalcular(); } return; }
+  if (t.dataset.fnac != null && c) { mascaraFecha(t); const f = leerFechaTxt(t.value); if (f) { const e = C.edadEn(f); if (e == null) { $('#er-edad').textContent = 'Revisa la fecha'; return; } c.fnac = f; guardarFichaD(c); $('#er-edad').textContent = e + ' años'; erCalcular(); } return; }
   if (!t.dataset.cf || !c) return;
   const v = t.type === 'number' ? (t.value === '' ? null : +t.value) : t.value.trim();
   if (t.dataset.cf === 'carnet' && carnetUsado(v, c.id)) { toast('Ese carnet ya está registrado'); return; }
