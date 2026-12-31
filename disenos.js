@@ -385,19 +385,24 @@
     const pags = [];
     // 1) portada + resumen
     const kp = o.claves.map(k => `<div class="ip-k"><small>${esc(k.l)}</small><div class="vv">${k.a}<span>→</span><b>${k.b}</b></div>${k.d ? `<span class="df ip-${k.t}">${esc(k.d)}</span>` : ''}</div>`).join('');
-    pags.push(`<div class="ip">${cab('INFORME DE PROGRESO')}
+    pags.push(`<div class="ip">${cab(o.titulo || 'INFORME DE PROGRESO')}
       <div class="lb-info" style="position:relative;left:auto;right:auto;top:auto;margin:16px 22px 0"><div>${lbIco('obj')}<p style="margin:0"><b>OBJETIVO</b><span>${esc(o.objetivo || '—')}</span></p></div><div>${lbIco('cal')}<p style="margin:0"><b>INICIO</b><span>${esc(o.inicio)}</span></p></div><div>${lbIco('fin')}<p style="margin:0"><b>ÚLTIMA</b><span>${esc(o.fin)}</span></p></div><div>${lbIco('cal')}<p style="margin:0"><b>TIEMPO</b><span>${esc(o.tiempo)}</span></p></div><div>${lbIco('obj')}<p style="margin:0"><b>EVALUACIONES</b><span>${o.n}</span></p></div></div>
       ${sec('TU AVANCE EN NÚMEROS')}<div class="ip-kp">${kp}</div>
       ${sec('LO QUE LOGRASTE')}<div class="ip-card ip-txt"><ul style="margin:0;padding-left:26px">${o.logros.map(x => `<li>${x}</li>`).join('')}</ul></div>
       <div class="ip-card ip-txt" style="font-size:17px;background:#f6efd9"><b>¿Cómo leer este informe?</b> Las etiquetas <span class="df ip-ok" style="padding:2px 10px;border-radius:12px;color:#fff;font-weight:800">verdes</span> son avances hacia tu objetivo, las <span style="padding:2px 10px;border-radius:12px;color:#fff;font-weight:800;background:#1c6e8c">azules</span> son cambios normales del proceso y las <span style="padding:2px 10px;border-radius:12px;color:#fff;font-weight:800;background:#c0392b">rojas</span> son puntos a mejorar juntos.</div>
       ${pie(1)}</div>`);
-    // 2) tabla + gráficos
-    const th = o.fechas.map(f => `<th>${esc(f)}</th>`).join('');
-    const filas = o.tabla.map(r => `<tr><td>${esc(r.l)}</td>${r.v.map(v => `<td>${v}</td>`).join('')}<td class="cb" style="color:${r.t === 'ok' ? '#2b8a3e' : r.t === 'mal' ? '#c0392b' : '#1c6e8c'}">${esc(r.d || '—')}</td></tr>`).join('');
+    let np = 2;
+    // 1b) análisis escrito para la clienta (informe anual / completo)
+    if (o.analisis?.length) pags.push(`<div class="ip">${cab('CÓMO TE FUE')}${sec('ANÁLISIS DE TU PROCESO')}<div class="ip-card ip-txt" style="font-size:21px;line-height:1.55">${o.analisis.map(x => `<p style="margin:0 0 14px">${x}</p>`).join('')}</div>${pie(np++)}</div>`);
+    // 2) tabla (de 6 en 6 fechas si son muchas) + gráficos
     const grs = o.graficos.map(g => `<div class="ip-g"><b>${esc(g.l)}</b>${ipGraf(g.s, g.u)}</div>`).join('');
-    pags.push(`<div class="ip">${cab('TUS MEDIDAS')}${sec('EVALUACIONES')}<div class="ip-tb"><table><tr><th style="text-align:left;padding-left:16px">Medida</th>${th}<th>Cambio</th></tr>${filas}</table></div>${grs ? sec('CÓMO FUE TU CAMBIO') + `<div class="ip-gr">${grs}</div>` : ''}${pie(2)}</div>`);
+    const tablaDe = (i0, i1) => `<div class="ip-tb"><table><tr><th style="text-align:left;padding-left:16px">Medida</th>${o.fechas.slice(i0, i1).map(f => `<th>${esc(f)}</th>`).join('')}<th>Cambio${o.fechas.length > 6 ? ' total' : ''}</th></tr>${o.tabla.map(r => `<tr><td>${esc(r.l)}</td>${r.v.slice(i0, i1).map(v => `<td>${v}</td>`).join('')}<td class="cb" style="color:${r.t === 'ok' ? '#2b8a3e' : r.t === 'mal' ? '#c0392b' : '#1c6e8c'}">${esc(r.d || '—')}</td></tr>`).join('')}</table></div>`;
+    if (o.fechas.length <= 6) pags.push(`<div class="ip">${cab('TUS MEDIDAS')}${sec('EVALUACIONES')}${tablaDe(0, 6)}${grs ? sec('CÓMO FUE TU CAMBIO') + `<div class="ip-gr">${grs}</div>` : ''}${pie(np++)}</div>`);
+    else {
+      const tot = Math.ceil(o.fechas.length / 6);
+      for (let i = 0, k = 1; i < o.fechas.length; i += 6, k++) pags.push(`<div class="ip">${cab('TUS MEDIDAS')}${sec(`EVALUACIONES ${k} DE ${tot}`)}${tablaDe(i, i + 6)}${k === tot && grs ? sec('CÓMO FUE TU CAMBIO') + `<div class="ip-gr">${grs}</div>` : ''}${pie(np++)}</div>`);
+    }
     // 3) antes / ahora por pose
-    let np = 3;
     for (let i = 0; i < o.antesAhora.length; i += 1) {
       const a = o.antesAhora[i];
       pags.push(`<div class="ip">${cab('ANTES Y AHORA')}${sec(esc(a.pose.toUpperCase()))}<div class="ip-av"><div class="ip-ph"><span class="ip-tag">ANTES</span><img src="${a.antes.src}" alt=""><p>${esc(a.antes.f)}</p></div><div class="ip-ph"><span class="ip-tag" style="background:#2b8a3e;color:#fff">AHORA</span><img src="${a.ahora.src}" alt=""><p>${esc(a.ahora.f)}<small>${esc(a.dif || '')}</small></p></div></div>${pie(np++)}</div>`);
@@ -408,8 +413,24 @@
       pags.push(`<div class="ip">${cab('TU EVOLUCIÓN EN FOTOS')}${sec('DE LA PRIMERA A LA ÚLTIMA')}<div class="ip-cr">${g}</div>${pie(np++)}</div>`);
     }
     // 5) cierre
-    pags[pags.length - 1] = pags[pags.length - 1].replace(/<div class="ip-pie">/, `<div class="ip-card ip-txt" style="text-align:center;font-size:21px;margin-top:22px">💪 <b>${esc(o.mensaje)}</b><br><span style="font-size:16px;color:#555">Sigamos con el plan. Cualquier duda, escríbeme al ${esc(o.cel || '62275500')}.</span></div><div class="ip-pie">`);
+    pags[pags.length - 1] = pags[pags.length - 1].replace(/<div class="ip-pie">/, `<div class="ip-card ip-txt" style="text-align:center;font-size:21px;margin-top:22px">💪 <b>${esc(o.mensaje)}</b><br><span style="font-size:16px;color:#555">Sigamos con el plan. Cualquier duda, escríbeme al ${esc(o.cel || '62275500')}.</span>${o.frase ? `<div style="margin-top:12px;font:800 italic 22px Montserrat,Arial;color:#0d3f2b">«${esc(o.frase)}»</div>` : ''}</div><div class="ip-pie">`);
     return pags.map(h => `<style>${LB_CSS}${IP_CSS}</style>${h}`);
+  }
+  // ===== 📋 REGISTRO: sus últimas evaluaciones en una sola página =====
+  function registroEvals(o) {
+    const cab = `<div class="ip-hd"><img class="lb-hero" src="rutina/${o.sexo === 'H' ? 'hero_hombre' : 'hero_mujer'}.png" alt=""><img class="lb-logo" src="rutina/logo.png" alt=""><div class="lb-pt">PERSONAL TRAINER / PREPARADOR FÍSICO</div><div class="lb-cel">📱 Cel. ${esc(o.cel || '62275500')}</div><div class="lb-t">REGISTRO DE EVALUACIONES</div><div class="lb-nm" style="font-size:${Math.max(24, 38 - Math.max(0, (o.cliente || '').length - 16) * 1.6)}px">${esc(o.cliente || '')}</div></div>`;
+    const sec = t => `<div class="ip-sec"><b>${t}</b><span></span></div>`;
+    const th = o.fechas.map(f => `<th>${esc(f)}</th>`).join('');
+    const filas = o.tabla.map(r => `<tr><td>${esc(r.l)}</td>${r.v.map(v => `<td>${v}</td>`).join('')}<td class="cb" style="color:${r.t === 'ok' ? '#2b8a3e' : r.t === 'mal' ? '#c0392b' : '#1c6e8c'}">${esc(r.d || '—')}${r.t === 'ok' ? ' ✓' : ''}</td></tr>`).join('');
+    const grs = o.graficos.slice(0, 4).map(g => `<div class="ip-g"><b>${esc(g.l)}</b>${ipGraf(g.s, g.u)}</div>`).join('');
+    const ok = o.tabla.filter(r => r.t === 'ok').length, mal = o.tabla.filter(r => r.t === 'mal').length;
+    return [`<style>${LB_CSS}${IP_CSS}</style><div class="ip ip-a">${cab}
+      <div class="lb-info" style="position:relative;left:auto;right:auto;top:auto;margin:16px 22px 0"><div>${lbIco('cal')}<p style="margin:0"><b>DESDE</b><span>${esc(o.inicio)}</span></p></div><div>${lbIco('fin')}<p style="margin:0"><b>HASTA</b><span>${esc(o.fin)}</span></p></div><div>${lbIco('cal')}<p style="margin:0"><b>TIEMPO</b><span>${esc(o.tiempo)}</span></p></div><div>${lbIco('obj')}<p style="margin:0"><b>EVALUACIONES</b><span>${o.n}</span></p></div></div>
+      ${sec(`TUS ÚLTIMAS ${o.n} EVALUACIONES`)}<div class="ip-tb"><table><tr><th style="text-align:left;padding-left:16px">Medida</th>${th}<th>Cambio</th></tr>${filas}</table></div>
+      <div class="ip-card ip-txt" style="font-size:19px"><b>${ok ? `✅ Mejoraste en ${ok} medida${ok > 1 ? 's' : ''}` : '✅ Mantuviste tus medidas'}</b>${mal ? ` · <span style="color:#c0392b;font-weight:800">${mal} por mejorar</span>` : ''}<ul style="margin:8px 0 0;padding-left:26px">${o.logros.slice(0, 3).map(x => `<li>${x}</li>`).join('')}</ul></div>
+      ${grs ? sec('CÓMO VA TU CAMBIO') + `<div class="ip-gr">${grs}</div>` : ''}
+      <div class="ip-card ip-txt" style="text-align:center;font-size:16px;background:#f6efd9"><span style="color:#2b8a3e;font-weight:800">Verde</span>: avance hacia tu objetivo · <span style="color:#1c6e8c;font-weight:800">Azul</span>: cambio normal · <span style="color:#c0392b;font-weight:800">Rojo</span>: lo mejoramos juntos${o.frase ? `<div style="margin-top:10px;font:800 italic 22px Montserrat,Arial;color:#0d3f2b">«${esc(o.frase)}»</div>` : ''}</div>
+      <div class="ip-pie">CONSTANCIA • DISCIPLINA • RESULTADOS</div></div>`];
   }
 
   // ===== 🏆 INFORME DE ATLETA PRO =====
@@ -512,5 +533,5 @@
     if (!o.coach && o.glosario?.length) pags.push(P(`${cab('PALABRAS CLAVE')}${sec('PARA QUE ENTIENDAS TODO')}<div class="ig-gl">${o.glosario.map(g => `<div><b>${esc(g.t)}</b><p>${esc(g.s)}</p></div>`).join('')}</div><div class="ig-fin">💪 Tu cuerpo, explicado. Vamos juntos.</div>`));
     return pags.map(h => `<style>${LB_CSS}${IP_CSS}${IS_CSS}${IG_CSS}</style>${h}`);
   }
-  window.DISENOS = { usar: h => { H = h; }, CSS, dietaFresco, dietaVital, rutinaPower, ilu, hojaElegante, rutinaLibro, rutinaUnaFoto, zonasDia, informeProgreso, informeAtleta, informeSalud, informeGeneral, ipGraf, lbIco };
+  window.DISENOS = { usar: h => { H = h; }, CSS, dietaFresco, dietaVital, rutinaPower, ilu, hojaElegante, rutinaLibro, rutinaUnaFoto, zonasDia, informeProgreso, registroEvals, informeAtleta, informeSalud, informeGeneral, ipGraf, lbIco };
 })();

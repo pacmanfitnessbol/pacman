@@ -3386,7 +3386,7 @@ const PL_FILAS = [['peso', 453, 'kg'], ['grasa', 500, '%'], ['_bmi', 545, ''], [
 async function planillaEvaluacion(c, ev) {
   const im = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = 'plantilla-eval.jpg'; });
   await document.fonts?.ready;
-  const E = 2, cv = document.createElement('canvas'); cv.width = im.width * E; cv.height = im.height * E; const x = cv.getContext('2d'); x.scale(E, E); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0);
+  const E = 2, PIE = 340, cv = document.createElement('canvas'); cv.width = im.width * E; cv.height = (im.height + PIE) * E; const x = cv.getContext('2d'); x.scale(E, E); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0);
   const color = (px, py) => { const d = x.getImageData(px * E, py * E, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; };
   const tapa = (x0, y0, x1, y1, cx, cy) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, color(x0 - 3, cy)); g.addColorStop(1, color(Math.min(x1 + 3, im.width - 1), cy)); x.fillStyle = g; x.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const texto = (t, px, py, f, col, al = 'center') => { x.font = f; x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, px, py); };
@@ -3394,6 +3394,7 @@ async function planillaEvaluacion(c, ev) {
   tapa(182, 271, 470, 314, 440, 296); texto(c.nombre.length > 18 ? c.nombre.slice(0, 18) + '…' : c.nombre, 184, 289, `800 ${c.nombre.length > 14 ? 32 : 38}px Manrope, Inter, Arial`, '#1e3a33', 'left');
   tapa(598, 272, 812, 314, 596, 300); texto(fmtF(ev.fecha), 600, 290, '800 34px Manrope, Inter, Arial', '#1e3a33', 'left');
   const ant = evalsDe(c.id).filter(e => e.fecha < ev.fecha).pop(), r = C.calcular(c, ev), ra = ant ? C.calcular(c, ant) : null;
+  const cuenta = { ok: [], mal: [], neu: 0 };
   for (const [k, y, u] of PL_FILAS) {
     const v = k === '_bmi' ? r.bmi : k === 'grasa' ? (ev.grasa ?? r.grasa) : ev[k], p = k === '_bmi' ? ra?.bmi : k === 'grasa' ? (ant?.grasa ?? ra?.grasa) : ant?.[k];
     const un = u === '%' ? ' %' : u ? ' ' + u : '', d = v != null && p != null ? v - p : null;
@@ -3404,7 +3405,24 @@ async function planillaEvaluacion(c, ev) {
     tapa(566, y - 17, 808, y + 17, 560, y); texto(hoy, 684, y + 1, '800 25px Inter, Arial', '#1e2a24');
     tapa(826, y - 17, 1024, y + 17, 820, y); texto(antes, 924, y + 1, `${p == null ? '500' : '600'} 24px Inter, Arial`, p == null ? '#1e2a24' : '#5b6670');
     tapa(1042, y - 17, 1222, y + 17, 1040, y); texto(d == null ? '—' : `${d > 0 ? '+' : ''}${fmt(d, 1)}${bien === true ? ' ✓' : ''}`, 1133, y + 1, `${d == null ? '500' : '800'} 24px Inter, Arial`, col);
+    if (d != null && k !== '_bmi' && Math.abs(d) >= 0.05) { const nm = { peso: 'peso', grasa: '% graso', isquio: 'isquiotibiales', cuadriceps: 'cuádriceps', gluteo: 'glúteo', biceps: 'bíceps', muneca: 'muñeca' }[k] || k; if (bien === true) cuenta.ok.push(nm); else if (bien === false) cuenta.mal.push(nm); else cuenta.neu++; }
   }
+  // pie: ¿mejoró o empeoró frente a la evaluación anterior? + frase de ánimo (nunca la misma)
+  const W = im.width, y0 = im.height, g = x.createLinearGradient(0, y0, 0, y0 + PIE); g.addColorStop(0, '#0d3f2b'); g.addColorStop(1, '#072519'); x.fillStyle = g; x.fillRect(0, y0, W, PIE);
+  x.fillStyle = '#d8b45a'; x.fillRect(0, y0, W, 5);
+  const linea = (t, py, f, c2, max = 2) => { x.font = f; const pal = String(t).split(' '), ls = []; let l = ''; for (const w of pal) { const tt = l ? l + ' ' + w : w; if (x.measureText(tt).width > W - 120 && l) { ls.push(l); l = w; } else l = tt; } if (l) ls.push(l); if (ls.length > max) { ls.length = max; ls[max - 1] += '…'; } ls.forEach((q, i) => texto(q, W / 2, py + i * 36, f, c2)); return ls.length; };
+  let yy = y0 + 48;
+  if (!ant) { linea('Primera evaluación: este es tu punto de partida. ¡Desde aquí medimos cada avance!', yy, '800 30px Manrope, Inter, Arial', '#ffffff'); yy += 50; }
+  else {
+    const nOk = cuenta.ok.length, nMal = cuenta.mal.length, dd = diasEntre(ant.fecha, ev.fecha);
+    const tit = nOk && nOk >= nMal ? `✓ ¡Mejoraste en ${nOk} medida${nOk > 1 ? 's' : ''}!` : nOk ? `Mejoraste en ${nOk} medida${nOk > 1 ? 's' : ''} y ${nMal} por mejorar` : nMal ? `${nMal} medida${nMal > 1 ? 's' : ''} por mejorar: lo ajustamos juntos` : 'Mantuviste tus medidas: ¡a seguir sumando!';
+    texto(tit, W / 2, yy, '900 36px Manrope, Inter, Arial', nOk && nOk >= nMal ? '#8ce99a' : '#ffd43b'); yy += 46;
+    texto(`Comparado con tu evaluación del ${fmtF(ant.fecha)} (${dd} día${dd === 1 ? '' : 's'} antes)`, W / 2, yy, '600 22px Inter, Arial', '#cfe3d8'); yy += 40;
+    if (nOk) yy += 38 * linea('Mejoró: ' + cuenta.ok.join(', '), yy, `700 ${cuenta.ok.length > 6 ? 21 : 24}px Inter, Arial`, '#b2f2bb', 1);
+    if (nMal) yy += 38 * linea('Por mejorar: ' + cuenta.mal.join(', '), yy, `700 ${cuenta.mal.length > 6 ? 21 : 24}px Inter, Arial`, '#ffc9c9', 1);
+  }
+  texto('Verde: mejoró  ·  Rojo: por mejorar  ·  Azul: cambio normal', W / 2, yy + 4, '600 18px Inter, Arial', '#a9c7b8');
+  linea('«' + fraseNueva() + '»', yy + 50, 'italic 800 25px Montserrat, Manrope, Arial', '#e9c463');
   return cv;
 }
 async function imagenEvaluacion(c, ev) {
@@ -3700,14 +3718,76 @@ function ipTono(k, dif, obj) {
   if (sube.includes(k) || (obj === 'subir' && k !== 'peso')) return dif > 0 ? 'ok' : 'neu';
   return 'neu';
 }
-async function datosInforme(cid, conFotos = true) {
-  const c = S.clientes[cid], evs = evalsDe(cid).filter(e => e.fecha), obj = c.objetivo || 'mantener';
-  if (!evs.length) throw new Error('Esta clienta todavía no tiene evaluaciones guardadas.');
+/* ---- 💬 Frases motivacionales: nunca se repite la misma (se recuerdan las usadas en Ajustes) ---- */
+const FRASES_CLI = ['La constancia le gana al talento cuando el talento no es constante.', 'No se trata de hacerlo perfecto, se trata de no rendirse.', 'Cada evaluación es una foto de tu esfuerzo: sigue sumando.', 'Tu cuerpo escucha todo lo que haces por él. Sigue hablándole bonito con disciplina.',
+  'Pequeños pasos todos los días hacen grandes cambios en el año.', 'El progreso no siempre se ve en la balanza; se ve en cómo te sientes y cómo te queda la ropa.', 'Hoy eres más fuerte que el día que empezaste.', 'La disciplina es elegir lo que quieres más por encima de lo que quieres ahora.',
+  'No cuentes los días, haz que los días cuenten.', 'El mejor proyecto en el que puedes trabajar eres tú.', 'Los resultados llegan a quienes no se detienen.', 'Un mal día no borra todo lo que ya lograste.', 'Entrena por lo que tu cuerpo puede hacer, no por castigo.', 'Lo difícil de hoy será tu calentamiento de mañana.',
+  'Tu única competencia es la persona que eras ayer.', 'Comer bien es una forma de quererte.', 'La motivación te hace empezar; el hábito te hace seguir.', 'Cada repetición cuenta, cada comida cuenta, cada noche de buen sueño cuenta.', 'Paso a paso también se llega lejos.', 'Si te cansas, aprende a descansar, no a rendirte.',
+  'El sudor de hoy es la sonrisa de mañana.', 'Nadie dijo que sería fácil, pero sí que valdría la pena.', 'Tu salud es tu mayor riqueza: sigue invirtiendo en ella.', 'Lo que hoy parece pequeño, en unos meses será enorme.', 'Confía en el proceso: está funcionando.', 'El cambio empieza en la mente y se nota en el cuerpo.',
+  'Sé paciente con tu cuerpo y exigente con tus hábitos.', 'No esperes el momento perfecto; haz perfecto el momento que tienes.', 'Cada semana que sigues, te alejas de donde empezaste.', 'Tu esfuerzo de hoy es el orgullo de mañana.', 'La fuerza no viene de lo que puedes hacer, sino de superar lo que creías que no podías.',
+  'Cuidarte no es egoísmo, es responsabilidad.', 'Avanzar lento sigue siendo avanzar.', 'Los hábitos que construyes hoy te sostienen mañana.', 'Hoy no es un día más: es un día menos para tu meta.', 'Cree en ti tanto como yo creo en tu proceso.', 'El espejo cambia cuando cambian tus rutinas.',
+  'Las metas grandes se logran con días normales bien hechos.', 'Tu cuerpo es tu casa: constrúyela fuerte.', 'Rendirse es la única forma segura de no llegar.', 'Cada vez que eliges bien, votas por la persona que quieres ser.', 'El éxito es la suma de pequeños esfuerzos repetidos todos los días.',
+  'Ya hiciste lo más difícil: empezar. Ahora sigue.', 'La meta no es solo verte bien, es vivir mejor.', 'Descansar también es parte del entrenamiento.', 'Hay días para avanzar y días para sostener; los dos suman.', 'Eres la prueba de que el trabajo constante da frutos.', 'Tus resultados hablan de tu compromiso.',
+  'Hoy te esfuerzas, mañana lo agradeces.', 'El cuerpo logra lo que la mente cree.', 'No mires cuánto falta, mira cuánto avanzaste.', 'La mejor versión de ti se construye con paciencia.', 'Nada cambia si nada cambia: tú ya cambiaste mucho.', 'Cada comida bien elegida es un paso hacia tu meta.',
+  'Disciplina hoy, libertad mañana.', 'No hay atajos, pero sí caminos que valen la pena.', 'Tu energía de hoy es fruto de tus decisiones de ayer.', 'Celebra cada logro, por pequeño que parezca.', 'La perseverancia convierte lo imposible en posible.', 'Sigue así: lo estás haciendo mejor de lo que crees.',
+  'El agua, el sueño y el entrenamiento son tus mejores aliados.', 'La fuerza también es levantarte después de un tropiezo.', 'Cuando quieras parar, recuerda por qué empezaste.', 'Tu proceso es único: no lo compares, disfrútalo.', 'Haz hoy lo que tu yo del futuro te va a agradecer.',
+  'La constancia vale más que la intensidad de un solo día.', 'Las excusas no queman calorías; los hábitos sí.', 'Tu meta está más cerca que ayer.', 'Lo que se mide, se mejora: y tú estás mejorando.', 'Moverte es celebrar lo que tu cuerpo puede hacer.', 'Paciencia: los grandes cambios toman su tiempo.',
+  'Mientras otros lo piensan, tú lo haces.', 'No te detengas cuando sientas cansancio; detente cuando hayas terminado.', 'Cada día es una nueva oportunidad para ser mejor.', 'La comida es combustible: elige el mejor para tu motor.', 'El compromiso es hacer lo que dijiste aun cuando el ánimo ya pasó.',
+  'Hoy siembras, mañana cosechas.', 'Tu fuerza interior es tu mejor músculo.', 'Lo bueno toma tiempo; lo excelente, un poco más.', 'El camino es largo, pero ya llevas mucho recorrido.', 'Un año de constancia cambia una vida.', 'Tu salud de mañana se decide con lo que haces hoy.',
+  'Eres más capaz de lo que imaginas.', 'Nunca subestimes el poder de no rendirte.', 'El esfuerzo silencioso hace los resultados más ruidosos.', 'Sigue sumando semanas: así se construyen los grandes cambios.', 'Que nada apague las ganas que tienes de verte y sentirte bien.',
+  'El primer paso no te lleva donde quieres, pero te saca de donde estás.', 'Tu constancia inspira a quienes te rodean.', 'Los días difíciles forman a las personas fuertes.', 'Hoy celebramos lo logrado y vamos por más.', 'La meta es un viaje: disfruta cada kilómetro.', 'Con equipo y disciplina, todo se puede.'];
+function fraseNueva() {
+  let usadas = Array.isArray(cfg().frasesUsadas) ? cfg().frasesUsadas.filter(i => i >= 0 && i < FRASES_CLI.length) : [];
+  if (usadas.length >= FRASES_CLI.length) usadas = usadas.slice(-20); // ya salieron todas: vuelve a empezar sin repetir las 20 últimas
+  const libres = FRASES_CLI.map((_, i) => i).filter(i => !usadas.includes(i)), i = libres[Math.floor(Math.random() * libres.length)];
+  usadas.push(i); if (S.config) S.config.main = { ...cfg(), id: 'main', frasesUsadas: usadas };
+  try { put('config', { ...cfg(), id: 'main', frasesUsadas: usadas }).catch(() => {}); } catch (e) {}
+  return FRASES_CLI[i];
+}
+// análisis escrito para la clienta (en "tú"), con lo que muestran sus evaluaciones; sin productos ni fármacos
+function analisisProceso(c, evs, obj, tabla, op = {}) {
+  if (evs.length < 2) return [];
+  const nom = separarNombre(c)[0] || '', r1 = x => Math.round(x * 10) / 10, fc = f => fmtF(f), out = [];
+  const a = evs[0], b = evs[evs.length - 1], ra = C.calcular(c, a), rb = C.calcular(c, b), dias = Math.max(1, diasEntre(a.fecha, b.fecha)), meses = Math.max(1, Math.round(dias / 30.4));
+  const per = op.anio ? `este ${op.anio}` : 'en todo tu proceso';
+  out.push(`${nom ? nom + ', ' : ''}${per} hiciste <b>${evs.length} evaluaciones</b> en ${meses} mes${meses > 1 ? 'es' : ''} (del ${esc(fc(a.fecha))} al ${esc(fc(b.fecha))}). Aquí te cuento cómo te fue.`);
+  const pa = ipNum(a.peso), pb = ipNum(b.peso), ga = ipNum(a.grasa) ?? ra.grasa, gb = ipNum(b.grasa) ?? rb.grasa, ma = ra.magra, mb = rb.magra;
+  const dp = pa != null && pb != null ? r1(pb - pa) : null, dg = ga != null && gb != null ? r1(gb - ga) : null, dm = ma != null && mb != null ? r1(mb - ma) : null;
+  if (dg != null && dg < 0 && dm != null && dm >= -0.3) out.push(`Bajaste <b>${Math.abs(dg)} % de grasa</b>${dm > 0.2 ? ` y ganaste <b>${dm} kg de masa magra</b>` : ' y conservaste tu masa magra'}. Ese es el cambio de mejor calidad: menos grasa y el músculo en su lugar.`);
+  else if (dg != null && dg < 0) out.push(`Bajaste <b>${Math.abs(dg)} % de grasa</b>. ${dm != null && dm < -0.3 ? `También bajó un poco tu masa magra (${dm} kg): vamos a cuidarla con buena proteína y entrenamiento de fuerza.` : ''}`);
+  else if (dg != null && dg > 0) out.push(`Tu % de grasa subió ${dg} %. No pasa nada: es información para ajustar juntos la dieta y el entrenamiento en esta nueva etapa.`);
+  if (dp != null) {
+    if (Math.abs(dp) < 0.5 && dg != null && dg < -0.5) out.push('La balanza casi no se movió, pero tu cuerpo sí cambió: perdiste grasa y no músculo. Por eso medimos más que el peso.');
+    else if (dp !== 0) out.push(`Tu peso ${dp < 0 ? 'bajó' : 'subió'} <b>${Math.abs(dp)} kg</b> (de ${r1(pa)} a ${r1(pb)} kg)${ipTono('peso', dp, obj) === 'ok' ? ', justo en la dirección de tu objetivo' : ''}.`);
+  }
+  const bien = tabla.filter(t => t.t === 'ok' && !/^Peso|^% graso/.test(t.l)).map(t => `${t.l.replace(/ \(.*/, '').toLowerCase()} (${t.d})`), mal = tabla.filter(t => t.t === 'mal' && !/^Peso|^% graso/.test(t.l)).map(t => t.l.replace(/ \(.*/, '').toLowerCase());
+  if (bien.length) out.push(`En tus medidas mejoraste: <b>${esc(bien.slice(0, 5).join(', '))}</b>.`);
+  // mejor etapa: el tramo entre dos evaluaciones seguidas que más acercó al objetivo
+  let mejor = null;
+  for (let i = 1; i < evs.length; i++) {
+    const g0 = ipNum(evs[i - 1].grasa) ?? C.calcular(c, evs[i - 1]).grasa, g1 = ipNum(evs[i].grasa) ?? C.calcular(c, evs[i]).grasa, p0 = ipNum(evs[i - 1].peso), p1 = ipNum(evs[i].peso);
+    const v = g0 != null && g1 != null ? g0 - g1 : p0 != null && p1 != null ? (obj === 'subir' ? p1 - p0 : p0 - p1) : null;
+    if (v != null && v > 0 && (!mejor || v > mejor.v)) mejor = { v: r1(v), i, g: g0 != null && g1 != null };
+  }
+  if (mejor && evs.length > 2) out.push(`Tu mejor etapa fue entre el ${esc(fc(evs[mejor.i - 1].fecha))} y el ${esc(fc(evs[mejor.i].fecha))}: ${mejor.g ? `bajaste ${mejor.v} % de grasa` : `${obj === 'subir' ? 'subiste' : 'bajaste'} ${mejor.v} kg`}. ¡Ese ritmo se puede repetir!`);
+  // constancia
+  let pausa = null; for (let i = 1; i < evs.length; i++) { const d = diasEntre(evs[i - 1].fecha, evs[i].fecha); if (d > 45 && (!pausa || d > pausa.d)) pausa = { d, i }; }
+  const prom = Math.round(dias / (evs.length - 1));
+  out.push(pausa ? `Te evaluaste en promedio cada ${prom} días. Hubo una pausa de ${Math.round(pausa.d / 7)} semanas (del ${esc(fc(evs[pausa.i - 1].fecha))} al ${esc(fc(evs[pausa.i].fecha))}); cuando te evalúas seguido, avanzas más rápido.` : `Te evaluaste en promedio cada ${prom} días: ¡eso es constancia! Medir seguido nos deja ajustar a tiempo.`);
+  out.push(mal.length ? `Para la siguiente etapa vamos a enfocarnos en: <b>${esc(mal.slice(0, 3).join(', '))}</b>. Con el plan bien hecho, se puede.` : 'Para la siguiente etapa: mantener lo logrado y seguir sumando. Vamos por más.');
+  return out.map(t => t.replace(/(\d)\.(\d)/g, '$1,$2'));
+}
+async function datosInforme(cid, conFotos = true, op = {}) {
+  const c = S.clientes[cid], obj = c.objetivo || 'mantener';
+  let evs = evalsDe(cid).filter(e => e.fecha);
+  if (op.anio) evs = evs.filter(e => e.fecha.startsWith(op.anio + '-'));
+  if (op.ultimas) evs = evs.slice(-op.ultimas);
+  if (!evs.length) throw new Error(op.anio ? `No tiene evaluaciones en ${op.anio}.` : 'Esta clienta todavía no tiene evaluaciones guardadas.');
   const f0 = evs[0], f1 = evs[evs.length - 1], fc = f => fmtF(f).replace(/ de (\d{4})$/, ' $1');
   const dias = Math.max(0, Math.round((new Date(f1.fecha) - new Date(f0.fecha)) / 864e5)), sem = Math.round(dias / 7);
   const r1 = x => Math.round(x * 10) / 10, sg = x => (x > 0 ? '+' : '') + r1(x);
   // columnas: hasta 6 fechas repartidas (siempre la primera y la última)
-  const idx = evs.length <= 6 ? evs.map((_, i) => i) : [...new Set([0, 1, 2, 3, 4].map(i => Math.round(i * (evs.length - 1) / 5)).concat(evs.length - 1))];
+  const idx = evs.length <= 6 || op.anio || op.todas ? evs.map((_, i) => i) : [...new Set([0, 1, 2, 3, 4].map(i => Math.round(i * (evs.length - 1) / 5)).concat(evs.length - 1))];
   const cols = idx.map(i => evs[i]);
   const tabla = [], claves = [], graficos = [], logros = [];
   for (const [k, l, u] of IP_MEDIDAS) {
@@ -3723,7 +3803,7 @@ async function datosInforme(cid, conFotos = true) {
   // fotos por sesión (la más antigua y la más nueva por pose; y la evolución de frente)
   const antesAhora = [], crono = [];
   if (conFotos) {
-    const ss = sesionesDe(cid).slice().reverse().filter(s => Object.keys(s.fotos || {}).length);
+    const ss = sesionesDe(cid).slice().reverse().filter(s => Object.keys(s.fotos || {}).length && (!op.anio || String(s.fecha || '').startsWith(op.anio + '-')));
     const cargar = async f => { const d = await getFoto(f.id) || f.thumb; return d ? await mejorarFoto(d).catch(() => d) : null; };
     for (const [p] of POSES) {
       const con = ss.filter(s => s.fotos[p]); if (con.length < 2) continue;
@@ -3739,19 +3819,20 @@ async function datosInforme(cid, conFotos = true) {
   const okN = tabla.filter(r => r.t === 'ok').length;
   return { cliente: c.nombre, sexo: c.sexo === 'H' ? 'H' : 'M', cel: cfg().telLibro || '62275500', objetivo: c.objetivoTxt || (C.OBJETIVOS[obj] || [''])[0], inicio: fc(f0.fecha), fin: fc(f1.fecha), tiempo: sem >= 1 ? sem + ' semanas' : dias + ' días', n: evs.length,
     fechas: cols.map(e => fc(e.fecha)), tabla, claves, graficos, logros, antesAhora, crono,
-    mensaje: okN >= 2 ? `¡Excelente trabajo, ${separarNombre(c)[0]}! Tu esfuerzo se nota.` : `Vamos bien, ${separarNombre(c)[0]}. Cada semana suma.` };
+    mensaje: okN >= 2 ? `¡Excelente trabajo, ${separarNombre(c)[0]}! Tu esfuerzo se nota.` : `Vamos bien, ${separarNombre(c)[0]}. Cada semana suma.`,
+    titulo: op.anio ? `INFORME ANUAL ${op.anio}` : op.todas ? 'INFORME DE TODO TU PROCESO' : '', analisis: op.analisis ? analisisProceso(c, evs, obj, tabla, op) : [], frase: op.frase === false ? '' : fraseNueva() };
 }
-async function paginasInforme(cid) {
-  await cargarLib(LIB.h2c); const o = await datosInforme(cid), pags = DISENOS.informeProgreso(o);
+async function paginasInforme(cid, op = {}) {
+  await cargarLib(LIB.h2c); const o = await datosInforme(cid, true, op), pags = op.registro ? DISENOS.registroEvals(o) : DISENOS.informeProgreso(o);
   try { await Promise.all(['800 16px Manrope', '500 16px Inter', '700 16px "Barlow Condensed"', 'italic 900 16px Montserrat'].map(f => document.fonts.load(f))); } catch (e) {}
   const out = [], box = $('#render');
   for (const h of pags) { box.innerHTML = h; await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; }))); const cv = await aCanvas(box.querySelector('.ip'), 2); cv._ancho = 1024; out.push(cv); }
   box.innerHTML = ''; out._o = o; return out;
 }
-async function enviarInforme(cid, modo) {
+async function enviarInforme(cid, modo, op = {}) {
   const cli = S.clientes[cid]; if (!cli) return;
-  toast('📈 Armando el informe de progreso (mejorando las fotos)…', 30000);
-  const cvs = await paginasInforme(cid), nom = `Progreso ${cli.nombre}`.replace(/[^\p{L}\p{N} ._-]/gu, ''), txt = `Hola ${separarNombre(cli)[0]}, aquí tienes tu informe de progreso 📈💪`;
+  toast(op.anio || op.todas ? '📅 Armando el informe con todas sus evaluaciones, fotos y el análisis…' : '📈 Armando el informe de progreso (mejorando las fotos)…', 30000);
+  const cvs = await paginasInforme(cid, op), nom = (op.anio ? `Informe anual ${op.anio} ${cli.nombre}` : op.todas ? `Informe completo ${cli.nombre}` : `Progreso ${cli.nombre}`).replace(/[^\p{L}\p{N} ._-]/gu, ''), txt = op.anio ? `Hola ${separarNombre(cli)[0]}, aquí tienes tu informe del ${op.anio}: todas tus evaluaciones, tus fotos y cómo mejoraste 📅💪` : `Hola ${separarNombre(cli)[0]}, aquí tienes tu informe de progreso 📈💪`;
   cli.informeEnviado = new Date().toISOString(); try { await put('clientes', cli); } catch (e) {}
   if (modo === 'ver') { const b = await pdfLibro(cvs); return descargar(b, nom + '.pdf'); }
   if (modo === 'img') { for (let i = 0; i < cvs.length; i++) await descargar(await new Promise(ok => cvs[i].toBlob(ok, 'image/jpeg', 0.92)), `${nom} ${i + 1}.jpg`); const num = numeroWA(cli.tel); if (num) PC ? pacman.abrirWhatsApp(num, txt) : window.open(`https://wa.me/${num}?text=${encodeURIComponent(txt)}`, '_blank'); return; }
@@ -3763,9 +3844,33 @@ function menuInforme(cid) {
   if (!ne) return toast('Esta clienta todavía no tiene evaluaciones guardadas.', 5000);
   const m = modal(`<h3>📈 Informe de progreso</h3><p class="mut" style="margin-top:0">Para <b>${esc(cli.nombre)}</b> · ${ne} evaluaciones · ${nf} sesiones de fotos${cli.informeEnviado ? ` · último enviado el ${esc(fmtF(cli.informeEnviado.slice(0, 10)))}` : ''}</p>
     <p class="small">Sale en <b>formato libro</b>: portada con su resumen, tabla de evaluaciones, gráficos de cómo cambió y sus fotos <b>antes y ahora</b> en orden de fechas. Las fotos se ven más nítidas (solo luz y enfoque, la cara y el cuerpo no se tocan).</p>
-    <div style="display:grid;gap:10px"><button class="pri big" id="ip-pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar libro PDF por WhatsApp</button><button id="ip-ver">👀 Ver / descargar el PDF primero</button><button id="ip-img">🖼 Enviar como imágenes (una por página)</button><button id="ip-uno">📊 Solo el resumen en una imagen</button><button data-cerrar>Cancelar</button></div>`);
+    <div style="display:grid;gap:10px"><button class="pri big" id="ip-pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar libro PDF por WhatsApp</button><button id="ip-ver">👀 Ver / descargar el PDF primero</button><button id="ip-img">🖼 Enviar como imágenes (una por página)</button><button id="ip-uno">📊 Solo el resumen en una imagen</button><button class="big" id="ip-reg">📋 Registro: sus últimas 4 evaluaciones (1 página)</button><button class="big" id="ip-anual">📅 Informe anual: todas sus evaluaciones, fotos y análisis</button><button data-cerrar>Cancelar</button></div>`);
   const ir2 = modo => () => { cerrar(); enviarInforme(cid, modo).catch(e => toast('No se pudo: ' + (e.message || e), 7000)); };
   m.querySelector('#ip-pdf').onclick = ir2('pdf'); m.querySelector('#ip-ver').onclick = ir2('ver'); m.querySelector('#ip-img').onclick = ir2('img'); m.querySelector('#ip-uno').onclick = () => { cerrar(); verInformeAvance(cli); };
+  m.querySelector('#ip-reg').onclick = () => { cerrar(); enviarRegistro(cli); };
+  m.querySelector('#ip-anual').onclick = () => { cerrar(); menuAnual(cid); };
+}
+// 📋 registro: sus últimas N evaluaciones seguidas en una sola página
+async function imagenRegistro(cid, n = 4) {
+  await cargarLib(LIB.h2c); const o = await datosInforme(cid, false, { ultimas: n }), box = $('#render');
+  box.innerHTML = DISENOS.registroEvals(o)[0]; await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; })));
+  const cv = await aCanvas(box.querySelector('.ip'), 2); box.innerHTML = ''; return cv;
+}
+function enviarRegistro(cli, n = 4) {
+  if (evalsDe(cli.id).filter(e => e.fecha).length < 2) return toast('Necesita al menos 2 evaluaciones para armar su registro.', 5000);
+  elegirEnvio(cli, `📋 Registro de sus últimas ${n} evaluaciones`, () => imagenRegistro(cli.id, n), `Hola ${separarNombre(cli)[0]}, aquí tienes el registro de tus últimas evaluaciones 📋💪`, `Registro ${cli.nombre} ${C.hoy()}`.replace(/[^\p{L}\p{N} ._-]/gu, ''));
+}
+// 📅 informe anual: elige el año (o todo el proceso)
+function menuAnual(cid) {
+  const cli = S.clientes[cid], evs = evalsDe(cid).filter(e => e.fecha); if (!cli || !evs.length) return;
+  const anios = [...new Set(evs.map(e => e.fecha.slice(0, 4)))].sort().reverse(), cuantas = a => evs.filter(e => e.fecha.startsWith(a + '-')).length;
+  const m = modal(`<h3>📅 Informe anual</h3><p class="mut" style="margin-top:0">Para <b>${esc(cli.nombre)}</b>. Trae <b>todas</b> sus evaluaciones del año, sus fotos desde la primera hasta la última, cómo mejoró y un análisis escrito para ella, con una frase de ánimo distinta cada vez.</p>
+    <div style="display:grid;gap:12px">${anios.map(a => `<div class="card" style="margin:0"><b>${a}</b> <span class="mut">· ${cuantas(a)} evaluaci${cuantas(a) > 1 ? 'ones' : 'ón'}</span><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="pri" data-an="${a}|pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar PDF por WhatsApp</button><button data-an="${a}|ver">👀 Ver / descargar</button></div></div>`).join('')}
+    ${anios.length > 1 ? `<div class="card" style="margin:0"><b>Todo su proceso</b> <span class="mut">· ${evs.length} evaluaciones desde ${esc(fmtF(evs[0].fecha))}</span><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="pri" data-an="todo|pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar PDF por WhatsApp</button><button data-an="todo|ver">👀 Ver / descargar</button></div></div>` : ''}
+    <button data-cerrar>Cancelar</button></div>`);
+  m.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const [a, modo] = b.dataset.an.split('|'); cerrar();
+    if (a !== 'todo' && cuantas(a) < 2) toast('Ese año tiene una sola evaluación: el informe saldrá sin comparación.', 5000);
+    enviarInforme(cid, modo, a === 'todo' ? { todas: true, analisis: true } : { anio: a, analisis: true }).catch(e => toast('No se pudo: ' + (e.message || e), 7000)); });
 }
 
 /* =================== 📝 ORTOGRAFÍA: corrección automática al enviar + revisión con IA =================== */
@@ -8119,5 +8224,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { devolverO, elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { fraseNueva, FRASES_CLI, analisisProceso, imagenRegistro, enviarRegistro, menuAnual, planillaEvaluacion, devolverO, elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }
