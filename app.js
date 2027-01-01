@@ -3352,7 +3352,7 @@ function htmlEvalElegante(c, ev) {
     const v = k === '_bmi' ? r.bmi : k === 'grasa' ? (ev.grasa ?? r.grasa) : ev[k]; if (v == null) return '';
     const p = k === '_bmi' ? ra?.bmi : k === 'grasa' ? (ant?.grasa ?? ra?.grasa) : ant?.[k], d = p != null ? v - p : null, dec = k === '_bmi' ? 1 : 1;
     const hoy = DOBLE[k] ? txtDoble(v, ev[DOBLE[k]], dec) : fmt(v, dec), antes = p == null ? '—' : DOBLE[k] ? txtDoble(p, ant[DOBLE[k]], dec) : fmt(p, dec);
-    const bien = d != null && Math.abs(d) >= 0.05 && (BAJAR_BIEN.test(k) ? d < 0 : k === 'musculo' ? d > 0 : c.objetivo === 'subir' || c.tipo === 'competidor' ? d > 0 : null);
+    const bien = d != null && Math.abs(d) >= 0.05 && (k === 'musculo' ? d > 0 : bienCambio(c, k, d));
     const col = d == null || Math.abs(d) < 0.05 ? '#5b6670' : bien === true ? '#2b8a3e' : bien === false ? '#e03131' : '#1971c2';
     const un = k === '_bmi' || k === 'visceral' ? '' : k === 'grasa' ? ' %' : ' ' + (u || '');
     return `<tr><td class="ic">${EV_ICO[k] || ''}</td><td class="nm">${esc(l.replace(/ \(.*/, ''))}${k === '_bmi' ? ' <small>(Índice de Masa Corporal)</small>' : ''}</td><td class="an">${antes}${p != null ? un : ''}</td><td class="hoy">${hoy}${un}</td><td class="cb" style="color:${col}">${d == null ? '—' : `${d > 0 ? '+' : ''}${fmt(d, 1)}${bien === true ? ' ✅' : ''}`}</td></tr>`;
@@ -3400,7 +3400,7 @@ async function planillaEvaluacion(c, ev) {
     const un = u === '%' ? ' %' : u ? ' ' + u : '', d = v != null && p != null ? v - p : null;
     const hoy = v == null ? '—' : (DOBLE[k] ? txtDoble(v, ev[DOBLE[k]]) : fmt(v, 1)) + (v == null ? '' : un);
     const antes = p == null ? '—' : (DOBLE[k] ? txtDoble(p, ant[DOBLE[k]]) : fmt(p, 1)) + un;
-    const bien = d != null && Math.abs(d) >= 0.05 && (BAJAR_BIEN.test(k) ? d < 0 : c.objetivo === 'subir' || c.tipo === 'competidor' ? d > 0 : null);
+    const bien = d != null && Math.abs(d) >= 0.05 && bienCambio(c, k, d);
     const col = d == null || Math.abs(d) < 0.05 ? '#1e2a24' : bien === true ? '#2b8a3e' : bien === false ? '#e03131' : '#1971c2';
     tapa(566, y - 17, 808, y + 17, 560, y); texto(hoy, 684, y + 1, '800 25px Inter, Arial', '#1e2a24');
     tapa(826, y - 17, 1024, y + 17, 820, y); texto(antes, 924, y + 1, `${p == null ? '500' : '600'} 24px Inter, Arial`, p == null ? '#1e2a24' : '#5b6670');
@@ -3751,13 +3751,14 @@ function analisisProceso(c, evs, obj, tabla, op = {}) {
   const a = evs[0], b = evs[evs.length - 1], ra = C.calcular(c, a), rb = C.calcular(c, b), dias = Math.max(1, diasEntre(a.fecha, b.fecha)), meses = Math.max(1, Math.round(dias / 30.4));
   const per = op.anio ? `este ${op.anio}` : 'en todo tu proceso';
   out.push(`${nom ? nom + ', ' : ''}${per} hiciste <b>${evs.length} evaluaciones</b> en ${meses} mes${meses > 1 ? 'es' : ''} (del ${esc(fc(a.fecha))} al ${esc(fc(b.fecha))}). Aquí te cuento cómo te fue.`);
-  const pa = ipNum(a.peso), pb = ipNum(b.peso), ga = ipNum(a.grasa) ?? ra.grasa, gb = ipNum(b.grasa) ?? rb.grasa, ma = ra.magra, mb = rb.magra;
+  // peso: la primera y la última evaluación que lo tengan anotado (si la primera no tiene peso, no se pierde la comparación)
+  const conPeso = evs.filter(e => ipNum(e.peso) != null), pa = conPeso.length > 1 ? ipNum(conPeso[0].peso) : null, pb = conPeso.length > 1 ? ipNum(conPeso[conPeso.length - 1].peso) : null, ga = ipNum(a.grasa) ?? ra.grasa, gb = ipNum(b.grasa) ?? rb.grasa, ma = ra.magra, mb = rb.magra;
   const dp = pa != null && pb != null ? r1(pb - pa) : null, dg = ga != null && gb != null ? r1(gb - ga) : null, dm = ma != null && mb != null ? r1(mb - ma) : null;
   if (dg != null && dg < 0 && dm != null && dm >= -0.3) out.push(`Bajaste <b>${Math.abs(dg)} % de grasa</b>${dm > 0.2 ? ` y ganaste <b>${dm} kg de masa magra</b>` : ' y conservaste tu masa magra'}. Ese es el cambio de mejor calidad: menos grasa y el músculo en su lugar.`);
   else if (dg != null && dg < 0) out.push(`Bajaste <b>${Math.abs(dg)} % de grasa</b>. ${dm != null && dm < -0.3 ? `También bajó un poco tu masa magra (${dm} kg): vamos a cuidarla con buena proteína y entrenamiento de fuerza.` : ''}`);
   else if (dg != null && dg > 0) out.push(`Tu % de grasa subió ${dg} %. No pasa nada: es información para ajustar juntos la dieta y el entrenamiento en esta nueva etapa.`);
   if (dp != null) {
-    if (Math.abs(dp) < 0.5 && dg != null && dg < -0.5) out.push('La balanza casi no se movió, pero tu cuerpo sí cambió: perdiste grasa y no músculo. Por eso medimos más que el peso.');
+    if (Math.abs(dp) < 0.5 && dg != null && dg < -0.5 && (dm == null || dm >= -0.3)) out.push('La balanza casi no se movió, pero tu cuerpo sí cambió: perdiste grasa y no músculo. Por eso medimos más que el peso.');
     else if (dp !== 0) out.push(`Tu peso ${dp < 0 ? 'bajó' : 'subió'} <b>${Math.abs(dp)} kg</b> (de ${r1(pa)} a ${r1(pb)} kg)${ipTono('peso', dp, obj) === 'ok' ? ', justo en la dirección de tu objetivo' : ''}.`);
   }
   const bien = tabla.filter(t => t.t === 'ok' && !/^Peso|^% graso/.test(t.l)).map(t => `${t.l.replace(/ \(.*/, '').toLowerCase()} (${t.d})`), mal = tabla.filter(t => t.t === 'mal' && !/^Peso|^% graso/.test(t.l)).map(t => t.l.replace(/ \(.*/, '').toLowerCase());
@@ -3819,7 +3820,7 @@ async function datosInforme(cid, conFotos = true, op = {}) {
   const okN = tabla.filter(r => r.t === 'ok').length;
   return { cliente: c.nombre, sexo: c.sexo === 'H' ? 'H' : 'M', cel: cfg().telLibro || '62275500', objetivo: c.objetivoTxt || (C.OBJETIVOS[obj] || [''])[0], inicio: fc(f0.fecha), fin: fc(f1.fecha), tiempo: sem >= 1 ? sem + ' semanas' : dias + ' días', n: evs.length,
     fechas: cols.map(e => fc(e.fecha)), tabla, claves, graficos, logros, antesAhora, crono,
-    mensaje: okN >= 2 ? `¡Excelente trabajo, ${separarNombre(c)[0]}! Tu esfuerzo se nota.` : `Vamos bien, ${separarNombre(c)[0]}. Cada semana suma.`,
+    mensaje: (n1 => okN >= 2 ? `¡Excelente trabajo${n1 ? ', ' + n1 : ''}! Tu esfuerzo se nota.` : `Vamos bien${n1 ? ', ' + n1 : ''}. Cada semana suma.`)(separarNombre(c)[0]),
     titulo: op.anio ? `INFORME ANUAL ${op.anio}` : op.todas ? 'INFORME DE TODO TU PROCESO' : '', analisis: op.analisis ? analisisProceso(c, evs, obj, tabla, op) : [], frase: op.frase === false ? '' : fraseNueva() };
 }
 async function paginasInforme(cid, op = {}) {
@@ -3864,7 +3865,7 @@ function enviarRegistro(cli, n = 4) {
 function menuAnual(cid) {
   const cli = S.clientes[cid], evs = evalsDe(cid).filter(e => e.fecha); if (!cli || !evs.length) return;
   const anios = [...new Set(evs.map(e => e.fecha.slice(0, 4)))].sort().reverse(), cuantas = a => evs.filter(e => e.fecha.startsWith(a + '-')).length;
-  const m = modal(`<h3>📅 Informe anual</h3><p class="mut" style="margin-top:0">Para <b>${esc(cli.nombre)}</b>. Trae <b>todas</b> sus evaluaciones del año, sus fotos desde la primera hasta la última, cómo mejoró y un análisis escrito para ella, con una frase de ánimo distinta cada vez.</p>
+  const m = modal(`<h3>📅 Informe anual</h3><p class="mut" style="margin-top:0">Para <b>${esc(cli.nombre)}</b>. Trae <b>todas</b> sus evaluaciones del año, sus fotos desde la primera hasta la última, cómo mejoró y un análisis escrito de su proceso, con una frase de ánimo distinta cada vez.</p>
     <div style="display:grid;gap:12px">${anios.map(a => `<div class="card" style="margin:0"><b>${a}</b> <span class="mut">· ${cuantas(a)} evaluaci${cuantas(a) > 1 ? 'ones' : 'ón'}</span><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="pri" data-an="${a}|pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar PDF por WhatsApp</button><button data-an="${a}|ver">👀 Ver / descargar</button></div></div>`).join('')}
     ${anios.length > 1 ? `<div class="card" style="margin:0"><b>Todo su proceso</b> <span class="mut">· ${evs.length} evaluaciones desde ${esc(fmtF(evs[0].fecha))}</span><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="pri" data-an="todo|pdf" style="background:#25a35a;border-color:#25a35a">📖 Enviar PDF por WhatsApp</button><button data-an="todo|ver">👀 Ver / descargar</button></div></div>` : ''}
     <button data-cerrar>Cancelar</button></div>`);
@@ -4323,13 +4324,18 @@ async function crearSesion(cid, fecha, fotos, nombres) {
 }
 // imagen de la evaluación de ESE día (lo que se manda al cliente)
 const BAJAR_BIEN = /^(peso|grasa|cintura|abdomen|_bmi)$/;
+// ¿este cambio es bueno para su objetivo? peso e IMC dependen del objetivo (en «subir» subir de peso es un avance; en «mantener» es un cambio normal)
+function bienCambio(c, k, d) {
+  if (k === 'peso' || k === '_bmi') return c.objetivo === 'subir' ? d > 0 : c.objetivo === 'mantener' ? null : d < 0;
+  return BAJAR_BIEN.test(k) ? d < 0 : c.objetivo === 'subir' || c.tipo === 'competidor' ? d > 0 : null;
+}
 function docEvalDia(c, ev, fotosData) {
   const ant = evalsDe(c.id).filter(e => e.fecha < ev.fecha).pop(), r = C.calcular(c, ev), ra = ant ? C.calcular(c, ant) : null;
   const filas = ER_CAMPOS.filter(([k]) => k !== 'fecha' && k !== 'est').map(([k, l, u]) => {
     const v = k === '_bmi' ? r.bmi : ev[k]; if (v == null) return '';
     const p = k === '_bmi' ? ra?.bmi : ant?.[k], d = p != null ? v - p : null;
     const hoy = DOBLE[k] ? txtDoble(v, ev[DOBLE[k]]) : fmt(v, k === '_bmi' ? 1 : 2), antes = p == null ? '—' : DOBLE[k] ? txtDoble(p, ant[DOBLE[k]]) : fmt(p, k === '_bmi' ? 1 : 2);
-    const bien = d != null && d !== 0 && (BAJAR_BIEN.test(k) ? d < 0 : c.objetivo === 'subir' || c.tipo === 'competidor' ? d > 0 : null);
+    const bien = d != null && d !== 0 && bienCambio(c, k, d);
     const col = d == null || d === 0 ? '#5b6670' : bien === true ? '#2b8a3e' : bien === false ? '#c92a2a' : '#1971c2';
     return `<tr><td><b>${esc(l.replace(/ \(.*/, ''))}</b></td><td class="q" style="color:#5b6670">${antes}</td><td class="q"><b>${hoy}</b>${u && k !== '_bmi' ? ' ' + u : ''}</td><td class="q">${d == null ? '' : `<span style="color:${col};font-weight:700">${d > 0 ? '+' : ''}${fmt(d, 1)}${bien === true ? ' ✅' : ''}</span>`}</td></tr>`;
   }).join('');
