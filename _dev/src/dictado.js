@@ -3,12 +3,24 @@
 (function () {
   const sinAcento = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, dieciocho: 18, veinte: 20, veinticinco: 25, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300, cuatrocientos: 400, quinientos: 500, medio: 0.5, media: 0.5 };
-  // «ciento cincuenta» → 150, «treinta y cinco» → 35, «tres» → 3
+  const NUM2 = { diecisiete: 17, diecinueve: 19, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, cuatrocientas: 400, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900 };
+  for (const k in NUM2) NUM[k] = NUM2[k];
+  const clase = v => v >= 100 ? 3 : v >= 20 && v % 10 === 0 ? 2 : 1;
+  const PAL_NUM = Object.keys(NUM).filter(k => !/^medi/.test(k)).sort((a, b) => b.length - a.length).join('|');
+  const RE_NUM = new RegExp('\\b(?:' + PAL_NUM + ')(?:(?:\\s+y)?\\s+(?:' + PAL_NUM + '))*\\b', 'g');
+  // «ciento cincuenta» → 150, «treinta y cinco» → 35, «tres» → 3, «dos y medio» → 2.5
   function numerosEnTexto(t) {
-    return t.replace(/\b(ciento|cien|doscient[oa]s|trescient[oa]s|cuatrocientos|quinientos|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|veinticinco|dieciseis|dieciocho|trece|catorce|quince|once|doce|diez|nueve|ocho|siete|seis|cinco|cuatro|tres|dos|uno|una|un)((?:\s+y)?\s+(?:veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|nueve|ocho|siete|seis|cinco|cuatro|tres|dos|uno|una|un))*\b/g, m => {
-      let v = 0; for (const w of m.split(/\s+/)) if (NUM[w] != null) v += NUM[w];
-      return String(v);
-    }).replace(/\bmedi[oa]\b/g, '0.5').replace(/(\d+)\s+y\s+medio\b/g, (m, a) => String(+a + 0.5));
+    return t.replace(RE_NUM, m => {
+      // suma solo de mayor a menor (ciento + veinte + dos); «dos tres» quedan como 2 3
+      let txt = '', v = null, c = 9, y = false;
+      for (const w of m.split(/\s+/)) {
+        if (w === 'y') { y = true; continue; }
+        const n = NUM[w], cl = clase(n);
+        if (v != null && cl < c && c > 1) v += n; else { if (v != null) txt += v + (y ? ' y ' : ' '); v = n; }
+        c = cl; y = false;
+      }
+      return txt + v;
+    }).replace(/(\d+(?:[.,]\d+)?)\s+y\s+medi[oa]\b/g, (m, a) => String(+a.replace(',', '.') + 0.5)).replace(/\bmedi[oa]\b/g, '0.5');
   }
 
   // ----------------- DIETAS -----------------

@@ -17,9 +17,11 @@ const shot = async (w, n, full = true) => { await w.waitForTimeout(400); await w
     // atleta
     await P.put('clientes', { id: 'gabi', nombre: 'Atleta Demo', sexo: 'M', tipo: 'comp', fcomp: dd(5), etapa: 'peak', cat: 'Wellness', ciclo: { ultimo: dd(-9), dur: 28 }, peak: { 'D-5': { agua: '6 litros', carb: '120 g', ent: 'Bombeo tren inferior', chk: { comidas: true, agua: true } }, 'D-4': { agua: '6 litros', carb: '120 g' } } });
     await P.put('documentos', { id: 'caX', tipo: 'comidaatl', cid: 'gabi', fecha: hoy, foto: { thumb: '' }, dieta: 'Plan peak', dia: 'Lunes a Jueves', res: { cumplimiento: 82, resumen: 'Cumplió casi todo; la colación de la tarde fue una barra en lugar de yogur.', comidas: [{ comida: 'Desayuno', visto: 'avena con plátano', estado: 'ok' }, { comida: 'Media tarde', visto: 'barra de cereal', estado: 'parcial', nota: 'cambiar por yogur' }], kcal: 1650 } });
-    return { lc, eq, eq2, fase: P.faseCiclo(P.S.clientes.gabi), ep: ['c1', 'c2', 'c3', 'c4', 'c5'].map(id => P.estadoPago(P.S.clientes[id]).txt), enf: P.enfriandose().map(x => x.c.nombre + ' ' + x.dias) };
+    return { lc, eq, eq2, fase: P.faseCiclo(P.S.clientes.gabi), fmal: [-3, 0, 280].map(d => P.faseCiclo({ ...P.S.clientes.gabi, ciclo: { ultimo: dd(-9), dur: d } })), nums: ['dos y medio', 'ciento veintidos', 'veinte y dos', 'diecisiete'].map(x => DICTADO.numerosEnTexto(x)), ep: ['c1', 'c2', 'c3', 'c4', 'c5'].map(id => P.estadoPago(P.S.clientes[id]).txt), enf: P.enfriandose().map(x => x.c.nombre + ' ' + x.dias) };
   });
   console.log(JSON.stringify(r, null, 1).slice(0, 3000));
+  if (r.nums.join('|') !== '2.5|122|22|17') throw new Error('numerosEnTexto: ' + r.nums.join('|'));
+  if (r.fmal.some(f => !f || f.dur !== 28 || f.dia !== 10)) throw new Error('ciclo con duración mala: ' + JSON.stringify(r.fmal));
   await w.setViewportSize({ width: 1180, height: 860 });
   await w.evaluate(() => __p.ir('evaluacion')); await shot(w, 'inicio', false);
   await w.evaluate(() => __p.ir('negocio')); await shot(w, 'negocio');
