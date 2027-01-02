@@ -426,10 +426,12 @@
     const ok = o.tabla.filter(r => r.t === 'ok').length, mal = o.tabla.filter(r => r.t === 'mal').length;
     return [`<style>${LB_CSS}${IP_CSS}</style><div class="ip ip-a">${cab}
       <div class="lb-info" style="position:relative;left:auto;right:auto;top:auto;margin:16px 22px 0"><div>${lbIco('cal')}<p style="margin:0"><b>DESDE</b><span>${esc(o.inicio)}</span></p></div><div>${lbIco('fin')}<p style="margin:0"><b>HASTA</b><span>${esc(o.fin)}</span></p></div><div>${lbIco('cal')}<p style="margin:0"><b>TIEMPO</b><span>${esc(o.tiempo)}</span></p></div><div>${lbIco('obj')}<p style="margin:0"><b>EVALUACIONES</b><span>${o.n}</span></p></div></div>
-      ${sec(`TUS ÚLTIMAS ${o.n} EVALUACIONES`)}<div class="ip-tb"><table><tr><th style="text-align:left;padding-left:16px">Medida</th>${th}<th>Cambio</th></tr>${filas}</table></div>
+      ${sec(o.titSec || `TUS ÚLTIMAS ${o.n} EVALUACIONES`)}<div class="ip-tb"><table><tr><th style="text-align:left;padding-left:16px">Medida</th>${th}<th>Cambio</th></tr>${filas}</table></div>
+      ${o.soloTabla ? '<div class="ip-card ip-txt" style="text-align:center;font-size:17px">Sigue en la página siguiente ➜</div>' : `
       <div class="ip-card ip-txt" style="font-size:19px"><b>${ok ? `✅ Mejoraste en ${ok} medida${ok > 1 ? 's' : ''}` : '✅ Mantuviste tus medidas'}</b>${mal ? ` · <span style="color:#c0392b;font-weight:800">${mal} por mejorar</span>` : ''}<ul style="margin:8px 0 0;padding-left:26px">${o.logros.slice(0, 3).map(x => `<li>${x}</li>`).join('')}</ul></div>
       ${grs ? sec('CÓMO VA TU CAMBIO') + `<div class="ip-gr">${grs}</div>` : ''}
       <div class="ip-card ip-txt" style="text-align:center;font-size:16px;background:#f6efd9"><span style="color:#2b8a3e;font-weight:800">Verde</span>: avance hacia tu objetivo · <span style="color:#1c6e8c;font-weight:800">Azul</span>: cambio normal · <span style="color:#c0392b;font-weight:800">Rojo</span>: lo mejoramos juntos${o.frase ? `<div style="margin-top:10px;font:800 italic 22px Montserrat,Arial;color:#0d3f2b">«${esc(o.frase)}»</div>` : ''}</div>
+`}
       <div class="ip-pie">CONSTANCIA • DISCIPLINA • RESULTADOS</div></div>`];
   }
 

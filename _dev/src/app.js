@@ -2501,6 +2501,7 @@ function pintarListaFotos(c) {
         <p class="small mut">Evaluación orientativa generada por IA el ${esc(fmtF(s.iaFecha))}; tu criterio profesional manda.</p></details>` : ''}
       <div class="row" style="margin-top:10px">
         ${s.liberada ? '' : `<button class="mini${s.ia ? '' : ' pri'}" data-ia="${esc(s.id)}">${s.ia ? 'Volver a evaluar con IA' : 'Evaluar con IA'}</button>`}
+        <button class="mini pri" data-envf="${esc(s.id)}" style="background:#25a35a;border-color:#25a35a">📲 Enviar</button>
         <button class="mini" data-cmp="${esc(s.id)}">Comparar</button>
         <button class="mini" data-zip="${esc(s.id)}">Descargar ZIP</button>
         <button class="mini del" data-dels="${esc(s.id)}">Eliminar</button></div>
@@ -2512,6 +2513,7 @@ $('#fo-lista').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ia) evaluarIA(b.dataset.ia);
   if (b.dataset.zip) zipFotos([S.sesiones[b.dataset.zip]]);
+  if (b.dataset.envf) { const s = S.sesiones[b.dataset.envf], c = S.clientes[CUR]; if (s && c) { const it = []; for (const f of fotosDeSesion(s)) it.push({ src: (await getFoto(f.id)) || f.thumb, et: f.pose ? nomPose(s, f.pose) : '' }); enviarFotos(c, it, s.fecha); } }
   if (b.dataset.cmp) {
     const ss = sesionesDe(CUR), i = ss.findIndex(s => s.id === b.dataset.cmp);
     COMP.b = b.dataset.cmp; COMP.a = (ss[i + 1] || ss[ss.length - 1]).id; pintarComparador(S.clientes[CUR]); $('#fo-comp').scrollIntoView({ behavior: 'smooth' });
@@ -3259,21 +3261,6 @@ $('#er-txt').onclick = async () => {
   try { if (PC) await pacman.copiar(t); else await navigator.clipboard.writeText(t); toast('Copiado: pégalo en WhatsApp'); }
   catch (e) { modal(`<h3>Copia este texto</h3><textarea rows="18">${esc(t)}</textarea><button data-cerrar style="margin-top:10px">Cerrar</button>`); }
 };
-$('#er-pdf').onclick = () => {
-  const c = S.clientes[ER.cid]; if (!c) return toast('Primero elige un cliente');
-  const ev = erLeer(), ant = evalsDe(c.id).filter(e => e.fecha < ev.fecha).pop(), r = C.calcular(c, ev);
-  const filas = ER_CAMPOS.filter(([k]) => k !== 'fecha').map(([k, l, u]) => {
-    const v = k === '_bmi' ? r.bmi : ev[k], p = k === '_bmi' ? (ant ? C.calcular(c, ant).bmi : null) : ant?.[k];
-    const d = v != null && p != null && k !== 'est' ? v - p : null;
-    return `<tr><td><b>${esc(l)}</b></td><td class="q" style="color:#5b6670">${p != null ? fmt(p, 2) : '—'}</td><td class="q">${v != null ? fmt(v, 2) + (u ? ' ' + u : '') : '—'}</td><td class="q">${d == null ? '' : (d > 0 ? '+' : '') + fmt(d, 1)}</td></tr>`;
-  }).join('');
-  exportar('pdf', { titulo: 'Evaluación', bloques: [
-    `<div class="cl"><div><small>Cliente</small><b>${esc(c.nombre)}</b></div><div><small>Fecha</small><b>${esc(fmtF(ev.fecha))}</b></div>${r.edad != null ? `<div><small>Edad</small><b>${r.edad} años</b></div>` : ''}</div>`,
-    `<table><tr><th>Medida</th><th style="text-align:right">Anterior${ant ? '<br>' + esc(fmtF(ant.fecha)) : ''}</th><th style="text-align:right">Hoy</th><th style="text-align:right">Cambio</th></tr>${filas}</table>`,
-    `<div class="mc"><div><small>% graso</small><b>${fmt(r.grasa)} %</b></div><div><small>Masa magra</small><b>${fmt(r.magra)} kg</b></div><div><small>Peso meta</small><b>${fmt(r.pesoMeta)} kg</b></div><div><small>Calorías objetivo</small><b>${fmt(r.get, 0)}</b></div></div>`,
-  ] }, `Evaluacion ${c.nombre} ${ev.fecha}`);
-};
-
 /* =================== ENVIAR POR WHATSAPP =================== */
 function numeroWA(tel) {
   let d = String(tel || '').replace(/\D/g, '');
@@ -3327,10 +3314,22 @@ async function enviarArchivo(cli, blob, nombre, texto) {
 }
 const canvasAPdf = async cv => { await cargarLib(LIB.pdf); const w = 210, h = w * cv.height / cv.width, pdf = new jspdf.jsPDF({ unit: 'mm', format: [w, h], orientation: h > w ? 'p' : 'l' }); pdf.addImage(cv.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, w, h); return pdf.output('blob'); };
 // elegir cómo enviar: imagen o PDF, siempre directo a WhatsApp
+// varias páginas: PDF libro, o todas las imágenes juntas
+async function enviarVarias(cli, cvs, modo, texto, nombre) {
+  if (modo === 'pdf') return enviarArchivo(cli, await pdfLibro(cvs), nombre + '.pdf', texto);
+  const fs = []; for (let i = 0; i < cvs.length; i++) fs.push(new File([await new Promise(ok => cvs[i].toBlob(ok, 'image/jpeg', 0.92))], `${nombre} ${i + 1}.jpg`.replace(/[^\p{L}\p{N} ._-]/gu, ''), { type: 'image/jpeg' }));
+  if (modo === 'img' && !PC && navigator.canShare?.({ files: fs })) { try { await navigator.share({ files: fs, text: texto || '' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  for (const f of fs) await descargar(f, f.name);
+  if (modo !== 'img') return toast(`⬇ Guardé ${fs.length} imágenes`);
+  const num = numeroWA(cli?.tel); if (PC && num) await pacman.abrirWhatsApp(num, texto || ''); else if (num) window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto || '')}`, '_blank');
+  modal(`<h3>📤 Listo para enviar</h3><p>Se guardaron <b>${fs.length} imágenes</b>${num ? ` y se abrió el chat de <b>${esc(cli.nombre)}</b>` : ''}.</p><p style="font-size:17px">En WhatsApp toca 📎 y elige las ${fs.length} imágenes de <b>${esc(nombre)}</b>.</p><button class="pri" data-cerrar>Entendido</button>`);
+}
 function elegirEnvio(cli, titulo, hacer, texto, nombre) {
   const m = modal(`<h3>${titulo}</h3><p class="mut" style="margin-top:0">Para <b>${esc(cli?.nombre || '')}</b> · en alta calidad</p>
     <div style="display:grid;gap:10px"><button class="pri big" id="ee-img" style="background:#25a35a;border-color:#25a35a">📤 Enviar por WhatsApp como imagen</button><button class="big" id="ee-pdf">📄 Enviar por WhatsApp como PDF</button><button id="ee-guardar">⬇ Solo guardar la imagen</button><button data-cerrar>Cancelar</button></div>`);
-  const ir2 = async modo => { cerrar(); toast('Preparando en alta calidad…', 9000); try { const cv = await hacer(); if (!cv) return;
+  const ir2 = async modo => { cerrar(); toast('Preparando en alta calidad…', 9000); try { const r = await hacer(); if (!r || (Array.isArray(r) && !r.length)) return;
+    if (Array.isArray(r) && r.length > 1) return enviarVarias(cli, r, modo, texto, nombre);
+    const cv = Array.isArray(r) ? r[0] : r;
     if (modo === 'img') return enviarCanvas(cli, cv, texto, nombre);
     if (modo === 'pdf') return enviarArchivo(cli, await canvasAPdf(cv), nombre + '.pdf', texto);
     descargar(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.93)), nombre + '.jpg'); } catch (e) { toast('No se pudo preparar: ' + (e.message || e), 6000); } };
@@ -3429,8 +3428,117 @@ async function imagenEvaluacion(c, ev) {
   try { return await planillaEvaluacion(c, ev); } catch (e) { console.warn('planilla', e); }
   const r = $('#render'); r.innerHTML = htmlEvalElegante(c, ev); const cv = await aCanvas(r.querySelector('.ev-pg'), 2); r.innerHTML = ''; return cv;
 }
-const enviarEvaluacion = (c, ev, fecha) => elegirEnvio(c, '📊 Enviar evaluación', () => imagenEvaluacion(c, ev || { fecha }), `Hola ${separarNombre(c)[0]}, aquí tienes tu evaluación del ${fmtF(fecha)} 💪`, `Evaluacion ${c.nombre} ${fecha}`);
-const enviarFotos = (c, items, fecha) => elegirEnvio(c, '📸 Enviar fotos (collage)', () => hacerCollage(items, c.nombre, 'Fotos del ' + fmtF(fecha)), `Hola ${separarNombre(c)[0]}, tus fotos de evaluación 📸`, `Fotos ${c.nombre} ${fecha}`);
+const limpioNom = t => String(t).replace(/[^\p{L}\p{N} ._-]/gu, '');
+const enviarEvalHoy = (c, ev, fecha) => elegirEnvio(c, '📊 Hoy con la anterior', () => imagenEvaluacion(c, ev || { fecha }), `Hola ${separarNombre(c)[0]}, aquí tienes tu evaluación del ${fmtF(fecha)} 💪`, limpioNom(`Evaluacion ${c.nombre} ${fecha}`));
+const btnEnv = (id, ico, tit, sub, col, off) => `<button class="big" id="${id}" ${off ? 'disabled' : ''} style="text-align:left;display:flex;gap:12px;align-items:center;${col && !off ? `background:${col};border-color:${col};color:#fff` : ''}${off ? 'opacity:.5' : ''}"><span style="font-size:30px">${ico}</span><span><b style="display:block;font-size:18px">${tit}</b><small style="display:block;font-weight:500;font-size:14px;color:${col && !off ? '#ffffffe6' : '#5b6670'}">${sub}</small></span></button>`;
+// 📊 enviar evaluación: hoy con la anterior · hoy con las últimas 4 · hoy con todas
+function enviarEvaluacion(c, ev, fecha) {
+  fecha = fecha || ev?.fecha || C.hoy();
+  const evs = evalsDe(c.id).filter(e => e.fecha && e.fecha <= fecha), n = evs.length, ant = evs.filter(e => e.fecha < fecha).pop();
+  const m = modal(`<h3>📊 Enviar evaluación</h3><p class="mut" style="margin-top:0">Para <b>${esc(c.nombre)}</b> · evaluación del <b>${esc(fmtF(fecha))}</b> · ${n} evaluaci${n === 1 ? 'ón' : 'ones'} hasta hoy</p>
+    <div style="display:grid;gap:10px">
+      ${btnEnv('ev-e1', '📊', 'Hoy con la anterior', ant ? `Compara con el ${esc(fmtF(ant.fecha))}: qué mejoró y qué falta` : 'Primera evaluación: su punto de partida', '#25a35a')}
+      ${btnEnv('ev-e4', '📋', `Hoy con las últimas ${n >= 2 && n < 4 ? n : 4}`, n >= 2 ? 'Tabla de sus últimas evaluaciones seguidas, con gráficos (1 página)' : 'Necesita al menos 2 evaluaciones', '#0b7285', n < 2)}
+      ${btnEnv('ev-et', '📅', `Hoy con todas (${n})`, n >= 2 ? `Registro total desde el ${esc(fmtF(evs[0].fecha))}${n > 6 ? ' (de 6 en 6 fechas por página)' : ''}` : 'Necesita al menos 2 evaluaciones', '#7048e8', n < 2)}
+      <button data-cerrar>Cancelar</button></div>`);
+  const nm = separarNombre(c)[0];
+  m.querySelector('#ev-e1').onclick = () => { cerrar(); enviarEvalHoy(c, ev, fecha); };
+  m.querySelector('#ev-e4').onclick = () => { cerrar(); elegirEnvio(c, '📋 Hoy con sus últimas evaluaciones', () => imagenRegistro(c.id, 4, fecha), `Hola ${nm}, aquí tienes el registro de tus últimas evaluaciones 📋💪`, limpioNom(`Registro ${c.nombre} ${fecha}`)); };
+  m.querySelector('#ev-et').onclick = () => { cerrar(); elegirEnvio(c, `📅 Registro total (${n} evaluaciones)`, () => paginasRegistroTotal(c.id, fecha), `Hola ${nm}, aquí tienes el registro de todas tus evaluaciones 📅💪`, limpioNom(`Registro total ${c.nombre} ${fecha}`)); };
+}
+// 📋 registro de TODAS las evaluaciones hasta esa fecha: 6 fechas por página, el resumen y los gráficos al final
+async function paginasRegistroTotal(cid, hasta) {
+  await cargarLib(LIB.h2c); const o = await datosInforme(cid, false, { todas: true, hasta }), box = $('#render'), out = [];
+  const N = 6, partes = []; for (let i = 0; i < o.fechas.length; i += N) partes.push(i);
+  if (partes.length > 1 && o.fechas.length - partes[partes.length - 1] < 3) { /* la última página con al menos 3 fechas */ partes[partes.length - 1] = Math.max(partes[partes.length - 2] + 1, o.fechas.length - 3); }
+  for (let k = 0; k < partes.length; k++) {
+    const i = partes[k], j = k + 1 < partes.length ? partes[k + 1] : o.fechas.length, ult = k === partes.length - 1;
+    const ok = { ...o, fechas: o.fechas.slice(i, j), tabla: o.tabla.map(r => ({ ...r, v: r.v.slice(i, j) })), titSec: `TODAS TUS EVALUACIONES (${o.n})${partes.length > 1 ? ` · PÁGINA ${k + 1} DE ${partes.length}` : ''}`, soloTabla: !ult };
+    box.innerHTML = DISENOS.registroEvals(ok)[0]; await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    out.push(await aCanvas(box.querySelector('.ip'), 2));
+  }
+  box.innerHTML = ''; return out;
+}
+// ---- fotos por fecha (varias sesiones del mismo día se juntan; las fotos nuevas sin guardar también cuentan)
+function fotosPorFecha(cid, hasta, extra) {
+  const mapa = new Map();
+  for (const s of sesionesDe(cid).slice().reverse()) { if (!s.fecha || (hasta && s.fecha > hasta)) continue; for (const [p] of POSES) if (s.fotos?.[p]) { const d = mapa.get(s.fecha) || { fecha: s.fecha, fotos: {} }; d.fotos[p] = { ...s.fotos[p], nom: nomPose(s, p) }; mapa.set(s.fecha, d); } }
+  if (extra && Object.keys(extra.fotos || {}).length) { const d = mapa.get(extra.fecha) || { fecha: extra.fecha, fotos: {} }; for (const [p, f] of Object.entries(extra.fotos)) if (f?.data) d.fotos[p] = { data: f.data, nom: POSES.find(x => x[0] === p)?.[1] || p }; mapa.set(extra.fecha, d); }
+  return [...mapa.values()].sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+}
+const srcFotoF = async f => f ? (f.data || (f.id && await getFoto(f.id)) || f.thumb || null) : null;
+// grilla de comparación: un bloque por pose, una columna por fecha (la más nueva con borde dorado)
+async function collageGrilla(c, titulo, sub, bloques, cols) {
+  await document.fonts?.ready;
+  const celdas = bloques.flatMap(b => b.celdas), imgs = await Promise.all(celdas.map(async x => { const src = x ? await srcFotoF(x.f) : null; if (!src) return null; return await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }); }));
+  const ESC = 1.6, W = 1080, pad = 18, head = 176, band = 58, lab = 62, pie = 70, cw = (W - pad * (cols + 1)) / cols, ch = Math.round(cw * 4 / 3);
+  const H = head + bloques.reduce((t, b) => t + band + Math.ceil(b.celdas.length / cols) * (ch + lab + pad), 0) + pie;
+  const cv = document.createElement('canvas'); cv.width = W * ESC; cv.height = H * ESC; const x = cv.getContext('2d'); x.scale(ESC, ESC); x.imageSmoothingQuality = 'high';
+  const txt = (t, px, py, f, col, al = 'center', max = 0) => { x.font = f; if (max) { let sz = +f.match(/(\d+)px/)[1]; while (x.measureText(t).width > max && sz > 12) { sz--; x.font = f.replace(/\d+px/, sz + 'px'); } } x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, px, py); };
+  x.fillStyle = '#f4f8f6'; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, W, head); g.addColorStop(0, '#0d3f2b'); g.addColorStop(1, '#145a52'); x.fillStyle = g; x.fillRect(0, 0, W, head); x.fillStyle = '#d8b45a'; x.fillRect(0, head - 6, W, 6);
+  txt('PACMAN · NUTRICIÓN Y DEPORTE', pad + 8, 34, '800 18px Manrope, Inter, Arial', '#d8b45a', 'left');
+  txt(titulo, pad + 8, 82, 'italic 900 46px Montserrat, Manrope, Arial', '#ffffff', 'left', W - 2 * pad);
+  txt(c.nombre + (sub ? '  ·  ' + sub : ''), pad + 8, 134, '600 24px Inter, Arial', '#cfe3d8', 'left', W - 2 * pad);
+  let y = head, k = 0;
+  for (const b of bloques) {
+    txt(b.t, pad + 6, y + band / 2 + 4, '900 28px Manrope, Inter, Arial', '#0d3f2b', 'left'); x.fillStyle = '#d8b45a'; x.fillRect(pad + 6, y + band - 8, 60, 4); y += band;
+    b.celdas.forEach((ce, i) => {
+      const cx = pad + (i % cols) * (cw + pad), cy = y + Math.floor(i / cols) * (ch + lab + pad), im = imgs[k++];
+      x.save(); x.beginPath(); x.roundRect ? x.roundRect(cx, cy, cw, ch, 14) : x.rect(cx, cy, cw, ch); x.fillStyle = '#dfe6e3'; x.fill(); x.clip();
+      if (im) { const r = Math.max(cw / im.width, ch / im.height), w = im.width * r, h = im.height * r; x.drawImage(im, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h); }
+      else txt('Sin foto', cx + cw / 2, cy + ch / 2, '600 22px Inter, Arial', '#7a8a8c');
+      x.restore();
+      if (ce?.hoy) { x.strokeStyle = '#d8b45a'; x.lineWidth = 6; x.beginPath(); x.roundRect ? x.roundRect(cx + 3, cy + 3, cw - 6, ch - 6, 12) : x.rect(cx + 3, cy + 3, cw - 6, ch - 6); x.stroke(); x.fillStyle = '#d8b45a'; x.fillRect(cx + cw / 2 - 40, cy + ch - 36, 80, 30); txt('HOY', cx + cw / 2, cy + ch - 21, '900 18px Manrope, Arial', '#0d3f2b'); }
+      txt(ce ? ce.f1 : '', cx + cw / 2, cy + ch + 22, '800 22px Inter, Arial', '#14231c', 'center', cw - 6);
+      if (ce?.f2) txt(ce.f2, cx + cw / 2, cy + ch + 48, '600 18px Inter, Arial', '#5b6670', 'center', cw - 6);
+    });
+    y += Math.ceil(b.celdas.length / cols) * (ch + lab + pad);
+  }
+  const P = cfg(); txt(`${P.nombre || 'Pacman'}${P.tel ? ' · WhatsApp ' + P.tel : ''}`, W / 2, H - 44, '600 18px Inter, Arial', '#5b6670');
+  txt('CONSTANCIA • DISCIPLINA • RESULTADOS', W / 2, H - 18, '800 15px Manrope, Arial', '#b8902f');
+  return cv;
+}
+function celdaFoto(c, d, p, hoy) {
+  const f = d.fotos[p]; if (!f) return { f: null, f1: fmtF(d.fecha), f2: 'sin esta foto' };
+  const e = evalsDe(c.id).find(x => x.fecha === d.fecha);
+  return { f, hoy: d.fecha === hoy, f1: fmtF(d.fecha), f2: e && e.peso != null ? `${fmt(e.peso, 1)} kg${e.grasa != null ? ' · ' + fmt(e.grasa, 1) + ' %' : ''}` : '' };
+}
+// comparación de las últimas N fechas (2 = hoy con la anterior; 4 = últimas 4): un bloque por pose
+async function fotosComparadas(c, dias, hoy) {
+  const poses = POSES.filter(([p]) => dias.some(d => d.fotos[p]) && (dias.length < 3 || dias.filter(d => d.fotos[p]).length >= 2 || p === 'frente'));
+  const bloques = poses.map(([p, l]) => ({ t: dias.map(d => d.fotos[p]?.nom).find(Boolean) || l, celdas: dias.map(d => celdaFoto(c, d, p, hoy)) }));
+  if (!bloques.length) return null;
+  const sub = dias.length === 2 ? `${fmtF(dias[0].fecha)} → ${fmtF(dias[1].fecha)}` : `${fmtF(dias[0].fecha)} → ${fmtF(dias[dias.length - 1].fecha)}`;
+  return collageGrilla(c, dias.length === 2 ? 'Antes y ahora' : `Tus últimas ${dias.length} fotos`, sub, bloques, dias.length);
+}
+// registro total de fotos: una página por pose (hasta 12 fechas por página)
+async function fotosTodas(c, dias, hoy) {
+  const out = [];
+  for (const [p, l] of POSES) {
+    const con = dias.filter(d => d.fotos[p]); if (!con.length) continue;
+    for (let i = 0; i < con.length; i += 12) { const parte = con.slice(i, i + 12), np = Math.ceil(con.length / 12);
+      out.push(await collageGrilla(c, 'Registro de fotos', `${con[0].fotos[p].nom || l} · ${con.length} fecha${con.length > 1 ? 's' : ''}${np > 1 ? ` · página ${i / 12 + 1} de ${np}` : ''}`, [{ t: con[0].fotos[p].nom || l, celdas: parte.map(d => celdaFoto(c, d, p, hoy)) }], parte.length <= 2 ? 2 : parte.length <= 6 ? 3 : 4)); }
+  }
+  return out;
+}
+// 📸 enviar fotos: solo las de hoy · hoy con la anterior · hoy con las últimas 4 · hoy con todas
+function enviarFotos(c, items, fecha, extra) {
+  const dias = fotosPorFecha(c.id, fecha, extra), n = dias.length, hoy = n ? dias[n - 1].fecha : fecha, nm = separarNombre(c)[0];
+  if (!items?.length && !n) return toast('No hay fotos todavía: tómalas en los cuadros de arriba', 5000);
+  const m = modal(`<h3>📸 Enviar fotos</h3><p class="mut" style="margin-top:0">Para <b>${esc(c.nombre)}</b> · fotos del <b>${esc(fmtF(hoy))}</b> · ${n} fecha${n === 1 ? '' : 's'} con fotos</p>
+    <div style="display:grid;gap:10px">
+      ${btnEnv('fe-hoy', '📸', 'Solo las de hoy', 'Todas las fotos de este día en una imagen', '#1c7ed6', !items?.length)}
+      ${btnEnv('fe-1', '🔁', 'Hoy con la anterior', n >= 2 ? `Antes y ahora: ${esc(fmtF(dias[n - 2].fecha))} → ${esc(fmtF(hoy))}, pose por pose` : 'Necesita fotos de otra fecha anterior', '#25a35a', n < 2)}
+      ${btnEnv('fe-4', '🗂', `Hoy con las últimas ${n === 3 ? 3 : 4}`, n >= 3 ? 'Sus últimas fechas lado a lado, pose por pose (1 imagen)' : 'Necesita fotos de al menos 3 fechas', '#0b7285', n < 3)}
+      ${btnEnv('fe-t', '📅', `Hoy con todas (${n})`, n >= 2 ? `Registro total desde el ${esc(fmtF(dias[0].fecha))}: una página por pose` : 'Necesita fotos de al menos 2 fechas', '#7048e8', n < 2)}
+      <button data-cerrar>Cancelar</button></div>`);
+  const sinPose = () => { toast('Esas fechas no tienen fotos de la misma pose', 5000); return null; };
+  m.querySelector('#fe-hoy').onclick = () => { cerrar(); elegirEnvio(c, '📸 Fotos de hoy', () => hacerCollage(items, c.nombre, 'Fotos del ' + fmtF(fecha)), `Hola ${nm}, tus fotos de evaluación 📸`, limpioNom(`Fotos ${c.nombre} ${fecha}`)); };
+  m.querySelector('#fe-1').onclick = () => { cerrar(); elegirEnvio(c, '🔁 Fotos: hoy con la anterior', async () => (await fotosComparadas(c, dias.slice(-2), hoy)) || sinPose(), `Hola ${nm}, mira tu avance: antes y ahora 💪📸`, limpioNom(`Fotos antes y ahora ${c.nombre} ${hoy}`)); };
+  m.querySelector('#fe-4').onclick = () => { cerrar(); elegirEnvio(c, '🗂 Fotos: tus últimas fechas', async () => (await fotosComparadas(c, dias.slice(-4), hoy)) || sinPose(), `Hola ${nm}, así vas en tus últimas evaluaciones 💪📸`, limpioNom(`Fotos ultimas ${c.nombre} ${hoy}`)); };
+  m.querySelector('#fe-t').onclick = () => { cerrar(); elegirEnvio(c, `📅 Registro total de fotos (${n} fechas)`, () => fotosTodas(c, dias, hoy), `Hola ${nm}, aquí tienes todas tus fotos desde el inicio 📅💪`, limpioNom(`Registro de fotos ${c.nombre} ${hoy}`)); };
+}
 // collage de fotos para WhatsApp: items = [{ src, et }], columnas fijas o automáticas
 async function hacerCollage(items, titulo, sub, cols) {
   const imgs = await Promise.all(items.map(i => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = i.src; })));
@@ -3468,7 +3576,7 @@ async function collageComparacion(c, A, B) {
 $('#er-collage').onclick = async () => {
   const c = S.clientes[ER.cid]; if (!c) return toast('Primero elige una clienta');
   const ps = POSES.filter(([p]) => ERF.fotos[p]);
-  if (ps.length) return enviarFotos(c, ps.map(([p, l]) => ({ src: ERF.fotos[p].data, et: l })), ER.v.fecha || C.hoy());
+  if (ps.length) return enviarFotos(c, ps.map(([p, l]) => ({ src: ERF.fotos[p].data, et: l })), ER.v.fecha || C.hoy(), { fecha: ER.v.fecha || C.hoy(), fotos: ERF.fotos });
   const s = sesionesDe(c.id)[0]; if (!s) return toast('No hay fotos todavía: tómalas en los cuadros de arriba');
   const it = []; for (const [p, l] of POSES) if (s.fotos?.[p]) it.push({ src: (await getFoto(s.fotos[p].id)) || s.fotos[p].thumb, et: l });
   enviarFotos(c, it, s.fecha);
@@ -3782,6 +3890,7 @@ async function datosInforme(cid, conFotos = true, op = {}) {
   const c = S.clientes[cid], obj = c.objetivo || 'mantener';
   let evs = evalsDe(cid).filter(e => e.fecha);
   if (op.anio) evs = evs.filter(e => e.fecha.startsWith(op.anio + '-'));
+  if (op.hasta) evs = evs.filter(e => e.fecha <= op.hasta);
   if (op.ultimas) evs = evs.slice(-op.ultimas);
   if (!evs.length) throw new Error(op.anio ? `No tiene evaluaciones en ${op.anio}.` : 'Esta clienta todavía no tiene evaluaciones guardadas.');
   const f0 = evs[0], f1 = evs[evs.length - 1], fc = f => fmtF(f).replace(/ de (\d{4})$/, ' $1');
@@ -3852,8 +3961,8 @@ function menuInforme(cid) {
   m.querySelector('#ip-anual').onclick = () => { cerrar(); menuAnual(cid); };
 }
 // 📋 registro: sus últimas N evaluaciones seguidas en una sola página
-async function imagenRegistro(cid, n = 4) {
-  await cargarLib(LIB.h2c); const o = await datosInforme(cid, false, { ultimas: n }), box = $('#render');
+async function imagenRegistro(cid, n = 4, hasta) {
+  await cargarLib(LIB.h2c); const o = await datosInforme(cid, false, { ultimas: n, hasta }), box = $('#render');
   box.innerHTML = DISENOS.registroEvals(o)[0]; await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; })));
   const cv = await aCanvas(box.querySelector('.ip'), 2); box.innerHTML = ''; return cv;
 }
@@ -8232,5 +8341,5 @@ async function iniciar(data) {
 }
 hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data ?? {});
 // acceso para pruebas automáticas
-window.__p = { fraseNueva, FRASES_CLI, analisisProceso, imagenRegistro, enviarRegistro, menuAnual, planillaEvaluacion, devolverO, elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
+window.__p = { enviarEvaluacion, enviarFotos, paginasRegistroTotal, fotosPorFecha, fotosComparadas, fotosTodas, fraseNueva, FRASES_CLI, analisisProceso, imagenRegistro, enviarRegistro, menuAnual, planillaEvaluacion, devolverO, elegirFoto, tagsComida, ortoTxt, ortoRutina, revisarOrtografia, svEstado, svAvisos, svEditar, svPago, svMarcar, svMensaje, svRecibo, renderServicios, SV_MSG, boletin, asesorDatos, avanceMedidas, avanceFotos, avanceDiagnostico, htmlInformeAvance, verInformeAvance, textoLab, ajusteDietaAnalisis, dictarCambios, menuGeneral, atletaCompleto, ultimaDieta, rangoSexo, planCambios, htmlGeneral, hacerGeneral, pdfGeneral, infGeneralDe, firmaGeneral, generalLocal, subirAnalisis, leerValoresLab, evaluarAnalisis, informeSalud, renderSalud, editorAnalisis, recomendaciones, productosDe, estadoValor, analisisDe, faseCiclo, diaDeDieta, htmlPeak, cumplSemana, listaCompras, leerCompra, equivalentesDe, vecesDia, verListaCompras, verCambios, renderNegocio, estadoPago, enfriandose, masCiclo, kgReal, serieHecha, usarMaquina, kcalSes, tiemposSes, leerLineaEj, analizarEj, cubos, lecturaPeriodo, informeAtleta, renderPro, PRO, sesionesEnt, avisoCalorias, calidadFoto, putFoto, paginasInforme, datosInforme, mejorarFoto, puntajeFig, fotoUnica, pdfLibro, imagenesLibro, figuraEj, rutinaDeArchivo, fotoPropia, platoModelo, elegirFoto, nutItem, sacarRecetas, imagenElegante, infoDeDieta, imagenEvaluacion, respaldoAuto, respaldosLista, verInformeAvance, htmlInformeAvance, importarEvaluaciones, abrirHoja, leerHoja, ponerTotales, ajustarHoja, imagenHoja, metaClienta, wordHoja, sugerenciasHoja, get ED() { return ED; }, docDieta: (...a) => docDieta(...a), docRutina: (...a) => docRutina(...a), get S() { return S; }, get ER() { return ER; }, get RT() { return RT; }, get VISTA() { return VISTA; }, put, del, nid, ir, nuevoItem, alimentos, evalsDe, LEGAL, C, NUBE, nubeCfg, leerConfigFirebase, docEvalDia, limpiezaAuto, clientesActivos, paginar, aCanvas };
 }
