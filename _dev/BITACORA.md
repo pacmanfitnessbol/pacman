@@ -339,3 +339,7 @@ Pendiente: perillas, revisión final antes de enviar (recetas aparte y fotos), �
 - «📸 Enviar fotos» (collage de la evaluación, el día en «Sus evaluaciones» y el botón nuevo «📲 Enviar» en cada sesión de la pestaña Fotos) abre otro menú (`enviarFotos`): **Solo las de hoy**, **Hoy con la anterior**, **Hoy con las últimas 4** (un bloque por pose, una columna por fecha, la de hoy con borde dorado y «HOY», peso y % graso debajo) y **Hoy con todas** (una página por pose, hasta 12 fechas por página). `fotosPorFecha` junta las sesiones del mismo día y también cuenta las fotos recién tomadas sin guardar; `collageGrilla` dibuja las hojas.
 - Se eliminó el botón «Descargar PDF» de la evaluación (era el modelo antiguo y leía el formulario: si estaba vacío, «Hoy» salía todo con «—»).
 - `registroEvals` acepta `titSec` y `soloTabla`. Prueba nueva: `test-envios.js` (datos inventados).
+
+## 2027-01-02 · Hoja de hoy: «Antes» a la izquierda y «Hoy» a la derecha (pedido de Rodrigo) · v1798905744
+- `planillaEvaluacion`: al dibujar la plantilla se intercambian las dos franjas de columnas (y 360-1116): Antes (x 815-1027 → 550) y Hoy dorada (x 550-815 → 762). Valores: Antes centrado en 659, Hoy en 896. La plantilla jpg no se toca.
+- El resto ya iba en orden de tiempo (antes → hoy): hoja elegante, registro de 4, registro total, informe anual y fotos.

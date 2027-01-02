@@ -3386,6 +3386,8 @@ async function planillaEvaluacion(c, ev) {
   const im = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = 'plantilla-eval.jpg'; });
   await document.fonts?.ready;
   const E = 2, PIE = 340, cv = document.createElement('canvas'); cv.width = im.width * E; cv.height = (im.height + PIE) * E; const x = cv.getContext('2d'); x.scale(E, E); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0);
+  // columnas en orden: Antes (izquierda) y Hoy (derecha, dorada): se intercambian las franjas de la plantilla
+  x.drawImage(im, 815, 360, 212, 756, 550, 360, 212, 756); x.drawImage(im, 550, 360, 265, 756, 762, 360, 265, 756);
   const color = (px, py) => { const d = x.getImageData(px * E, py * E, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; };
   const tapa = (x0, y0, x1, y1, cx, cy) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, color(x0 - 3, cy)); g.addColorStop(1, color(Math.min(x1 + 3, im.width - 1), cy)); x.fillStyle = g; x.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const texto = (t, px, py, f, col, al = 'center') => { x.font = f; x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, px, py); };
@@ -3401,8 +3403,8 @@ async function planillaEvaluacion(c, ev) {
     const antes = p == null ? '—' : (DOBLE[k] ? txtDoble(p, ant[DOBLE[k]]) : fmt(p, 1)) + un;
     const bien = d != null && Math.abs(d) >= 0.05 && bienCambio(c, k, d);
     const col = d == null || Math.abs(d) < 0.05 ? '#1e2a24' : bien === true ? '#2b8a3e' : bien === false ? '#e03131' : '#1971c2';
-    tapa(566, y - 17, 808, y + 17, 560, y); texto(hoy, 684, y + 1, '800 25px Inter, Arial', '#1e2a24');
-    tapa(826, y - 17, 1024, y + 17, 820, y); texto(antes, 924, y + 1, `${p == null ? '500' : '600'} 24px Inter, Arial`, p == null ? '#1e2a24' : '#5b6670');
+    tapa(778, y - 17, 1018, y + 17, 772, y); texto(hoy, 896, y + 1, '800 25px Inter, Arial', '#1e2a24');
+    tapa(561, y - 17, 757, y + 17, 555, y); texto(antes, 659, y + 1, `${p == null ? '500' : '600'} 24px Inter, Arial`, p == null ? '#1e2a24' : '#5b6670');
     tapa(1042, y - 17, 1222, y + 17, 1040, y); texto(d == null ? '—' : `${d > 0 ? '+' : ''}${fmt(d, 1)}${bien === true ? ' ✓' : ''}`, 1133, y + 1, `${d == null ? '500' : '800'} 24px Inter, Arial`, col);
     if (d != null && k !== '_bmi' && Math.abs(d) >= 0.05) { const nm = { peso: 'peso', grasa: '% graso', isquio: 'isquiotibiales', cuadriceps: 'cuádriceps', gluteo: 'glúteo', biceps: 'bíceps', muneca: 'muñeca' }[k] || k; if (bien === true) cuenta.ok.push(nm); else if (bien === false) cuenta.mal.push(nm); else cuenta.neu++; }
   }
